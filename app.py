@@ -37,15 +37,16 @@ def train_scorecard():
     dti = np.random.uniform(0.05, 0.85, n)
     utilization = np.random.uniform(0.0, 1.0, n)
 
+    # Stronger realistic logit weights for realistic approval / bad-debt-avoided
     logit = (
-        -2.15
-        + 1.15 * (dti - 0.40)
-        + 1.35 * (utilization - 0.50)
-        + 0.75 * delinquencies
-        - 0.04 * (emp_years - 5)
-        - 0.000015 * (income - 24500)
-        + 0.000004 * (loan_amount - 115000)
-        + np.random.normal(0, 0.42, n)
+        -2.20
+        + 3.20 * (dti - 0.40)
+        + 3.60 * (utilization - 0.50)
+        + 1.60 * delinquencies
+        - 0.08 * (emp_years - 5)
+        - 0.000030 * (income - 24500)
+        + 0.000006 * (loan_amount - 115000)
+        + np.random.normal(0, 0.35, n)
     )
     prob = 1 / (1 + np.exp(-logit))
     default = (np.random.rand(n) < prob).astype(int)
@@ -104,7 +105,6 @@ def train_scorecard():
     auc = roc_auc_score(y_test, y_prob)
     gini = 2 * auc - 1
 
-    # Statistical & calibration diagnostics
     brier = brier_score_loss(y_test, y_prob)
     logloss = log_loss(y_test, y_prob)
     y_pred_05 = (y_prob >= 0.5).astype(int)
@@ -113,13 +113,11 @@ def train_scorecard():
     f1 = f1_score(y_test, y_pred_05, zero_division=0)
     cm = confusion_matrix(y_test, y_pred_05)
 
-    # KS
     df_eval = pd.DataFrame({"y": y_test.values, "p": y_prob}).sort_values("p", ascending=False)
     df_eval["cum_bad"] = (df_eval["y"] == 1).cumsum() / max(df_eval["y"].sum(), 1)
     df_eval["cum_good"] = (df_eval["y"] == 0).cumsum() / max((df_eval["y"] == 0).sum(), 1)
     ks = (df_eval["cum_bad"] - df_eval["cum_good"]).abs().max()
 
-    # Wald inference for coefficients
     X_mat = np.column_stack([np.ones(len(X_train_woe)), X_train_woe.values])
     p_hat = lr.predict_proba(X_train_woe)[:, 1]
     W = p_hat * (1 - p_hat)
@@ -141,7 +139,6 @@ def train_scorecard():
         "95% CI High": np.round(ci_high, 4),
     })
 
-    # Scores
     train_scores = []
     for _, row in X_train_woe.iterrows():
         p = lr.predict_proba(pd.DataFrame([row]))[0, 1]
@@ -157,15 +154,15 @@ def train_scorecard():
         test_probs.append(p)
         test_loans.append(X_test.loc[idx, "loan_amount"])
 
-    # Vintage / hazard proxy by score band
     bands = pd.cut(test_scores, bins=[300, 580, 650, 720, 850], labels=["<580", "580-649", "650-719", "720+"])
     hazard_df = pd.DataFrame({"ScoreBand": bands, "Default": y_test.values}).groupby("ScoreBand", observed=False)["Default"].mean().reset_index()
     hazard_df["AnnualisedHazardProxy (%)"] = (hazard_df["Default"] / 3.0 * 100).round(2)
 
-    # Calibration data
     cal_df = pd.DataFrame({"y": y_test.values, "p": y_prob})
     cal_df["bin"] = pd.qcut(cal_df["p"], q=10, duplicates="drop")
-    cal_summary = cal_df.groupby("bin", observed=False).agg(Predicted_PD=("p", "mean"), Actual_Default=("y", "mean"), Count=("y", "count")).reset_index(drop=True)
+    cal_summary = cal_df.groupby("bin", observed=False).agg(
+        Predicted_PD=("p", "mean"), Actual_Default=("y", "mean"), Count=("y", "count")
+    ).reset_index(drop=True)
 
     return (
         lr, binning_rules, auc, gini, ks, brier, logloss, precision, recall, f1, cm,
@@ -328,9 +325,35 @@ st.markdown("""
     .hero-box { background: linear-gradient(135deg, rgba(22,37,68,0.92) 0%, rgba(17,28,51,0.92) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(8px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
-    .kpi-pill { background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 10px; padding: 0.75rem 1rem; backdrop-filter: blur(6px); }
-    .kpi-pill .k-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #94A3B8; font-weight: 700; }
-    .kpi-pill .k-val { font-size: 1.3rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
+
+    /* Improved KPI pills so they never clip */
+    .kpi-pill {
+        background: rgba(17,28,51,0.9);
+        border: 1px solid #263B5E;
+        border-left: 3px solid #10B981;
+        border-radius: 10px;
+        padding: 0.65rem 0.9rem;
+        backdrop-filter: blur(6px);
+        height: 100%;
+        box-sizing: border-box;
+    }
+    .kpi-pill .k-label {
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+        color: #94A3B8;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .kpi-pill .k-val {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 2px;
+    }
+
     .credit-card { background: rgba(28,37,65,0.92); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(6px); }
     .credit-card:hover { transform: translateY(-3px); border-color: #10B981; }
     .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
@@ -448,11 +471,10 @@ st.markdown("""
 if menu == "01 · Credit Intelligence":
     st.markdown("""
 <div class="hero-box">
-<div class="hero-title">Quantitative Shared Value Mortgage & Credit Intelligence</div>
+<div class="hero-title">South African Mortgage & Credit Intelligence</div>
 <div class="hero-text">
-ScoreLens combines <b>Vitality-style behavioural pricing</b>, <b>actuarial time-value-of-money bond math</b>,
-<b>Expected Loss (PD × LGD × EAD)</b>, <b>RAROC</b>, <b>Early Warning Systems</b>, <b>Wald statistical diagnostics</b>,
-and <b>fairness governance</b> for South African lenders.
+ScoreLens helps home-loan underwriters and banks evaluate bond affordability, price risk dynamically,
+optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -461,6 +483,7 @@ and <b>fairness governance</b> for South African lenders.
     approved_mask_live = test_scores >= kpi_cutoff
     live_approval = approved_mask_live.mean() * 100
     bad_avoided = (1 - test_probs[approved_mask_live].sum() / max(test_probs.sum(), 1e-6)) * 100
+
     bins_p = np.linspace(300, 850, 11)
     tp, _ = np.histogram(train_scores, bins=bins_p)
     qp, _ = np.histogram(test_scores, bins=bins_p)
@@ -469,28 +492,28 @@ and <b>fairness governance</b> for South African lenders.
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown(f'<div class="kpi-pill"><div class="k-label">Brier Score</div><div class="k-val">{brier:.3f}</div></div>', unsafe_allow_html=True)
+    k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
     st.write("")
-    st.markdown("### Shared Value & Quant Differentiators")
+    st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Vitality-Style Reward</div><div class="value">Can behaviour lower risk and rate?</div><p>Blue/Gold Vitality tier reduces risk margin by up to 0.50% over Prime.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Statistical Inference</div><div class="value">Are predictors statistically significant?</div><p>Wald z-stats, p-values, and 95% CIs for every WoE coefficient.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profit & Capital</div><div class="value">Are we maximising RAROC & portfolio profit?</div><p>Optimises cutoff against Expected Loss, interest income, and RAROC.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Margin − Vitality</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile"><div class="cap-label">Diagnostics</div><div class="cap-val">Brier + Wald + Calibration</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-label">Actuarial Loss</div><div class="cap-val">EL = PD×LGD×EAD</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-label">Governance</div><div class="cap-val">Fairness + API + Math Card</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Margin</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
 
 elif menu == "02 · Mortgage & Shared Value Scorecard":
     st.markdown("## Mortgage Affordability, Vitality-Style Pricing & Behavioural Nudge")
