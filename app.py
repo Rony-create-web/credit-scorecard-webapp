@@ -821,3 +821,8 @@ elif menu == "07 · NCA & Governance":
 
 st.divider()
 st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
+
+
+
+
+
