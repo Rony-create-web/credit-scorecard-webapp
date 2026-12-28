@@ -50,22 +50,21 @@ st.markdown("""
     .brand-left {
         display: flex;
         align-items: center;
-        gap: 12px;
-    }
-    .brand-logo {
-        background: #10B981;
-        color: #0B132B;
-        font-weight: 900;
-        font-size: 1.3rem;
-        padding: 6px 12px;
-        border-radius: 8px;
-        letter-spacing: 1px;
+        gap: 14px;
     }
     .brand-name {
-        font-size: 1.35rem;
-        font-weight: 800;
-        letter-spacing: 2px;
+        font-size: 1.4rem;
+        font-weight: 900;
+        letter-spacing: 2.5px;
         color: #F8FAFC;
+        line-height: 1.1;
+    }
+    .brand-sub {
+        font-size: 0.7rem;
+        color: #10B981;
+        letter-spacing: 1.3px;
+        font-weight: 700;
+        margin-top: 2px;
     }
     .brand-right {
         font-size: 0.85rem;
@@ -93,11 +92,6 @@ st.markdown("""
         font-weight: 800;
         color: #F8FAFC;
         margin-top: 0.2rem;
-    }
-    .credit-card .delta-safe {
-        color: #10B981;
-        font-size: 0.85rem;
-        font-weight: 600;
     }
 
     /* Status Badges */
@@ -295,20 +289,34 @@ def policy_evaluate(d, score):
 
 
 # ---------------------------------------------------------
-# 3. TOP CORNER BRAND BAR (CREDIT SCORE THEME)
+# 3. TOP CORNER BRAND BAR WITH NEW 64x64 SL LENS SVG LOGO
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
     <div class="brand-left">
-        <div class="brand-logo">SL</div>
-        <div class="brand-name">SCORELENS</div>
+        <svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#0D9488"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
+          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+        </svg>
+        <div>
+            <div class="brand-name">SCORELENS</div>
+            <div class="brand-sub">CREDIT RISK INTELLIGENCE</div>
+        </div>
     </div>
-    <div class="brand-right">SA Credit Risk Intelligence · NCA-Aware Decisioning</div>
+    <div class="brand-right">SA Credit Risk · NCA-Aware Decisioning</div>
 </div>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 4. SIDEBAR NAVIGATION MENU (LIKE FLOORDIAL BUT CREDIT-SPECIFIC)
+# 4. SIDEBAR NAVIGATION MENU
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
