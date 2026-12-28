@@ -75,14 +75,18 @@ def train_scorecard():
             else:
                 woe_map[b] = 0.0
 
-        X_train_woe[col] = train_bin.map(woe_map).astype(float)
+             X_train_woe[col] = train_bin.map(woe_map).astype(float)
         X_test_woe[col] = test_bin.map(woe_map).astype(float)
         binning_rules[col] = {"bins": bins, "woe_map": woe_map}
+
+    X_train_woe = X_train_woe.fillna(0.0)
+    X_test_woe = X_test_woe.fillna(0.0)
 
     lr = LogisticRegression(max_iter=1000, random_state=42)
     lr.fit(X_train_woe, y_train)
 
     y_prob = lr.predict_proba(X_test_woe)[:, 1]
+    
     auc = roc_auc_score(y_test, y_prob)
 
     return lr, binning_rules, auc, X_train_woe
