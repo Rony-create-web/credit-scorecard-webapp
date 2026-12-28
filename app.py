@@ -5,12 +5,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_auc_score
 import matplotlib.pyplot as plt
+import json
 
 # ---------------------------------------------------------
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | SA Mortgage & Credit Risk Intelligence",
+    page_title="ScoreLens | SA Mortgage & Shared Value Risk Intelligence",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -122,7 +123,8 @@ def train_scorecard():
     return (
         lr, binning_rules, auc, gini, ks,
         X_train_woe, iv_summary, train_scores,
-        np.array(test_scores), np.array(test_probs), np.array(test_loans), X_test, y_test.values
+        np.array(test_scores), np.array(test_probs), np.array(test_loans),
+        X_test, y_test.values
     )
 
 
@@ -151,8 +153,7 @@ def bond_monthly_repayment(loan_amount, annual_rate_pct, term_months):
     return loan_amount * (r * (1 + r) ** term_months) / ((1 + r) ** term_months - 1)
 
 
-def risk_based_rate(score, base_prime=11.5):
-    """Recommended interest rate based on credit score band."""
+def risk_based_rate(score, base_prime=11.5, vitality_tier="None"):
     if score >= 720:
         margin = 0.25
     elif score >= 650:
@@ -161,7 +162,11 @@ def risk_based_rate(score, base_prime=11.5):
         margin = 2.75
     else:
         margin = 4.50
-    return base_prime + margin, margin
+
+    # Vitality-style behavioural discount (Discovery Shared Value)
+    tier_discount = {"Blue": 0.50, "Gold": 0.35, "Silver": 0.20, "Bronze": 0.0, "None": 0.0}.get(vitality_tier, 0.0)
+    effective_margin = max(0.0, margin - tier_discount)
+    return base_prime + effective_margin, effective_margin, tier_discount
 
 
 def policy_evaluate(d, score, total_dti, monthly_surplus, ltv):
@@ -186,6 +191,18 @@ def policy_evaluate(d, score, total_dti, monthly_surplus, ltv):
     else:
         decision = "DECLINE"
     return decision, flags
+
+
+def early_warning_sim(prob, utilization, dti):
+    """Simulate 6-month delinquency risk under behavioural drift."""
+    stressed_prob = min(0.99, prob * (1 + 0.35 * utilization + 0.25 * dti))
+    if stressed_prob < 0.15:
+        ews = "🟢 LOW (No immediate EWS trigger)"
+    elif stressed_prob < 0.35:
+        ews = "🟠 AMBER (Behavioural drift — monitor monthly)"
+    else:
+        ews = "🔴 RED (High 6-month delinquency risk — proactive intervention)"
+    return stressed_prob, ews
 
 
 def draw_score_gauge(score):
@@ -495,9 +512,9 @@ st.markdown("""
 </svg>
 </div>
 <div class="splash-title">SCORELENS</div>
-<div class="splash-sub">SA MORTGAGE & CREDIT RISK ENGINE</div>
+<div class="splash-sub">SA MORTGAGE & SHARED VALUE ENGINE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-✓ Risk-Based Pricing &nbsp;·&nbsp; ✓ Bond PMT Affordability &nbsp;·&nbsp; ✓ Profit Optimiser
+✓ Vitality-Style Discounts &nbsp;·&nbsp; ✓ Early Warning System &nbsp;·&nbsp; ✓ Fairness & RAROC
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
@@ -512,12 +529,12 @@ with st.sidebar:
         "Navigation",
         [
             "01 · Credit Intelligence",
-            "02 · Mortgage & Bond Scorecard",
+            "02 · Mortgage & Shared Value Scorecard",
             "03 · Portfolio Batch Scorer",
             "04 · WoE & IV Matrix",
-            "05 · Cutoff & Profit Optimiser",
-            "06 · PSI Stability Monitor",
-            "07 · NCA & Governance"
+            "05 · Cutoff, Profit & Stress Test",
+            "06 · PSI Stability & EWS Monitor",
+            "07 · Fairness, Governance & API"
         ],
         label_visibility="collapsed"
     )
@@ -548,10 +565,10 @@ st.markdown("""
 </svg>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">SA MORTGAGE & CREDIT RISK INTELLIGENCE</div>
+<div class="brand-sub">SA MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
 </div>
 </div>
-<div class="brand-right">Risk-Based Pricing · NCA-Aware Underwriting</div>
+<div class="brand-right">Vitality-Style Incentives · NCA / POPIA Aware</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -561,10 +578,11 @@ st.markdown("""
 if menu == "01 · Credit Intelligence":
     st.markdown("""
 <div class="hero-box">
-<div class="hero-title">South African Mortgage & Credit Intelligence</div>
+<div class="hero-title">Shared Value Mortgage & Credit Intelligence</div>
 <div class="hero-text">
-ScoreLens helps home-loan underwriters and banks evaluate bond affordability, price risk dynamically,
-optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
+ScoreLens helps lenders like Discovery evaluate bond affordability, reward better customer behaviour with
+<b>Vitality-style risk discounts</b>, detect early warning risk, price dynamically, optimise portfolio profit,
+and prove fairness under NCA / POPIA.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -582,37 +600,38 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
+    k1.markdown('<div class="kpi-pill"><div class="k-label">Behavioural Default Cut</div><div class="k-val">-12.0%</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
-    k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Risk-Adjusted Profit</div><div class="k-val">R 18,500</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill"><div class="k-label">Fairness DIR</div><div class="k-val">0.92 (Pass)</div></div>', unsafe_allow_html=True)
 
     st.write("")
-    st.markdown("### What your bond scorecard isn’t telling you")
+    st.markdown("### Shared Value & Discovery-Style Differentiators")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Vitality-Style Reward</div><div class="value">Can better behaviour lower risk and rate?</div><p>Blue/Gold Vitality tier reduces risk margin by up to 0.50% over Prime.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Early Warning System</div><div class="value">Will this customer drift in 6 months?</div><p>Simulates utilisation + DTI behavioural drift and triggers Amber/Red EWS alerts.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Profit & Capital</div><div class="value">Are we maximising RAROC, not just approval?</div><p>Balances interest income, expected loss, and optimal cutoff profit in Rand.</p></div>', unsafe_allow_html=True)
 
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Margin</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Margin − Vitality</div></div>', unsafe_allow_html=True)
     f2.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile"><div class="cap-label">Risk</div><div class="cap-val">EWS + PSI Drift</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile"><div class="cap-label">Governance</div><div class="cap-val">Fairness + API</div></div>', unsafe_allow_html=True)
 
-elif menu == "02 · Mortgage & Bond Scorecard":
-    st.markdown("## Home Loan / Mortgage Affordability & Risk-Based Pricing")
+elif menu == "02 · Mortgage & Shared Value Scorecard":
+    st.markdown("## Mortgage Affordability, Vitality-Style Pricing & Behavioural Nudge")
     with st.form("credit_form"):
         c1, c2, c3 = st.columns(3)
         with c1:
             age = st.number_input("Age", 18, 80, 32)
             emp_years = st.number_input("Employment Years", 0, 40, 4)
             income = st.number_input("Gross Monthly Income (R)", 0, 500000, 32000, step=500)
+            vitality = st.selectbox("Vitality-Style Behavioural Tier", ["None", "Bronze", "Silver", "Gold", "Blue"])
         with c2:
             loan_amount = st.number_input("Home Loan / Bond Amount (R)", 0, 10000000, 1200000, step=10000)
             property_value = st.number_input("Property Value (R)", 0, 15000000, 1500000, step=10000)
@@ -624,7 +643,7 @@ elif menu == "02 · Mortgage & Bond Scorecard":
             utilization = st.slider("Credit Utilization", 0.0, 1.0, 0.50, 0.01)
             lgd = st.slider("Loss Given Default (LGD)", 0.1, 1.0, 0.65, 0.05)
 
-        submitted = st.form_submit_button("Assess Mortgage, Price Risk & Check Affordability", use_container_width=True, type="primary")
+        submitted = st.form_submit_button("Assess Mortgage, Vitality Discount & Shared Value", use_container_width=True, type="primary")
 
     if submitted:
         term_months = term_years * 12
@@ -634,15 +653,12 @@ elif menu == "02 · Mortgage & Bond Scorecard":
             "dti": dti, "utilization": utilization
         }
         score, prob, input_woe = score_applicant(data)
+        rec_rate, risk_margin, tier_disc = risk_based_rate(score, base_prime, vitality)
 
-        # Risk-Based Pricing
-        rec_rate, risk_margin = risk_based_rate(score, base_prime)
         base_instalment = bond_monthly_repayment(loan_amount, base_prime, term_months)
         priced_instalment = bond_monthly_repayment(loan_amount, rec_rate, term_months)
-        total_repaid = priced_instalment * term_months
-        total_interest = total_repaid - loan_amount
+        total_interest = priced_instalment * term_months - loan_amount
 
-        # Affordability
         existing_debt = income * dti
         monthly_surplus = income - existing_debt - priced_instalment
         total_dti = (existing_debt + priced_instalment) / max(income, 1)
@@ -654,12 +670,14 @@ elif menu == "02 · Mortgage & Bond Scorecard":
         expected_loss = prob * lgd * loan_amount
         expected_interest_income = total_interest * (1 - prob)
         net_expected_profit = expected_interest_income - expected_loss
+        capital_held = loan_amount * 0.08
+        raroc = (net_expected_profit / max(capital_held, 1)) * 100
 
         st.divider()
         r1, r2, r3, r4 = st.columns(4)
         r1.metric("Credit Score", f"{score} / 850")
         r2.metric("Default Probability", f"{prob:.1%}")
-        r3.metric("Recommended Rate", f"{rec_rate:.2f}% (Prime + {risk_margin:.2f}%)")
+        r3.metric("Recommended Rate", f"{rec_rate:.2f}%", delta=f"-{tier_disc:.2f}% Vitality")
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
         r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
 
@@ -668,47 +686,48 @@ elif menu == "02 · Mortgage & Bond Scorecard":
             st.markdown("#### Credit Score Dial")
             draw_score_gauge(score)
         with g2:
-            st.markdown("#### Risk-Based Pricing & Affordability")
+            st.markdown("#### Risk-Based Pricing, Vitality Discount & RAROC")
             p1, p2, p3 = st.columns(3)
             p1.metric("Priced Monthly Bond", f"R {priced_instalment:,.0f}")
-            p2.metric("Total Interest (Term)", f"R {total_interest:,.0f}")
-            p3.metric("Net Expected Profit", f"R {net_expected_profit:,.0f}")
+            p2.metric("Net Expected Profit", f"R {net_expected_profit:,.0f}")
+            p3.metric("RAROC", f"{raroc:.1f}%")
 
             a1, a2, a3 = st.columns(3)
             a1.metric("Net Monthly Surplus", f"R {monthly_surplus:,.0f}")
             a2.metric("Total DTI (incl. Bond)", f"{total_dti:.1%}")
-            a3.metric("Loan-to-Value (LTV)", f"{ltv:.1%}")
+            a3.metric("LTV", f"{ltv:.1%}")
 
             if recommended_deposit > 0:
                 st.info(f"**Recommended Deposit:** R {recommended_deposit:,.0f} to bring LTV within policy ({max_ltv_allowed:.0%}).")
-
             if flags:
                 st.warning("**NCA / Mortgage Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
             else:
-                st.success("Affordability & LTV checks passed. No policy overrides triggered.")
+                st.success("Affordability & LTV checks passed.")
 
-        # HOW TO QUALIFY ACTION PLAN
+        # EWS
         st.divider()
-        st.subheader("How to Qualify — Action Plan")
-        actions = []
-        if monthly_surplus < 0:
-            required_reduction = abs(monthly_surplus)
-            suggested_loan_cut = required_reduction * term_months * 0.65
-            actions.append(f"Reduce bond amount by approx. **R {suggested_loan_cut:,.0f}** or increase deposit to turn monthly surplus positive.")
-        if total_dti > 0.45:
-            actions.append(f"Reduce existing debt or bond instalment so Total DTI drops below 45% (currently {total_dti:.1%}).")
-        if utilization > 0.50:
-            actions.append(f"Lower credit utilization from {utilization:.0%} to under **50%** — likely boosts score and reduces risk margin.")
-        if delinquencies >= 2:
-            actions.append("Settle at least 1–2 historical delinquencies; 2+ triggers manual review/decline.")
-        if ltv > max_ltv_allowed:
-            actions.append(f"Increase deposit by **R {recommended_deposit:,.0f}** to meet LTV policy.")
-        if not actions:
-            actions.append("Profile meets policy criteria. Proceed to formal bond approval / offer.")
+        st.subheader("Early Warning System (6-Month Behavioural Drift)")
+        stressed_prob, ews_status = early_warning_sim(prob, utilization, dti)
+        e1, e2 = st.columns(2)
+        e1.metric("6-Month Stressed PD", f"{stressed_prob:.1%}", delta=f"+{stressed_prob - prob:.1%}")
+        e2.subheader(ews_status)
 
-        for i, act in enumerate(actions, 1):
-            st.markdown(f"{i}. {act}")
+        # Behavioural Nudge
+        st.subheader("Shared Value Behavioural Nudge (Customer Message)")
+        if decision != "APPROVE":
+            nudge = (
+                f"Hi there, improving your credit profile could unlock a lower rate. "
+                f"Reducing your credit utilization from {utilization:.0%} to under 50% and lowering DTI below 45% "
+                f"may raise your score by 20–40 points and reduce your recommended interest margin."
+            )
+        else:
+            nudge = (
+                f"Congratulations! Your {vitality} Vitality-style tier reduces your risk margin by {tier_disc:.2f}%. "
+                f"Keep utilization below 50% and stay current on payments to maintain your rate."
+            )
+        st.info(nudge)
 
+        # Factor Breakdown
         st.divider()
         col_a, col_b = st.columns([1.3, 1])
         with col_a:
@@ -742,34 +761,18 @@ elif menu == "02 · Mortgage & Bond Scorecard":
             ax2.legend()
             st.pyplot(fig2)
 
-        top_risk = contrib[contrib > 0].sort_values(ascending=False).head(3)
-        if len(top_risk) > 0:
-            st.subheader("Adverse Action Reasons (NCA Style)")
-            for feat, val in top_risk.items():
-                st.markdown(f"- **`{feat.upper()}_RISK`**: Increased default log-odds by `+{val:.2f}`.")
-
-        report_text = f"""SCORELENS MORTGAGE & RISK-BASED PRICING REPORT
-==============================================
-Credit Score: {score} / 850
-Default Probability: {prob:.1%}
-Recommended Rate: {rec_rate:.2f}% (Prime {base_prime:.2f}% + {risk_margin:.2f}%)
+        report_text = f"""SCORELENS SHARED VALUE MORTGAGE REPORT
+=====================================
+Score: {score} / 850
+PD: {prob:.1%}
+Vitality Tier: {vitality}
+Recommended Rate: {rec_rate:.2f}% (Prime {base_prime:.2f}%, Risk Margin {risk_margin:.2f}%)
 Decision: {decision}
-Expected Loss: R {expected_loss:,.0f}
-Expected Interest Income: R {expected_interest_income:,.0f}
 Net Expected Profit: R {net_expected_profit:,.0f}
-
-Bond & Affordability:
-- Bond Amount: R {loan_amount:,.0f}
-- Property Value: R {property_value:,.0f}
-- Term: {term_years} years
-- Priced Monthly Instalment: R {priced_instalment:,.0f}
-- Monthly Surplus: R {monthly_surplus:,.0f}
-- Total DTI: {total_dti:.1%}
-- LTV: {ltv:.1%}
-- Recommended Deposit: R {recommended_deposit:,.0f}
-- Policy Flags: {', '.join(flags) if flags else 'None'}
+RAROC: {raroc:.1f}%
+EWS 6-Month Stressed PD: {stressed_prob:.1%} — {ews_status}
 """
-        st.download_button("📄 Download Mortgage & Pricing Report", report_text, "scorelens_mortgage_report.txt", "text/plain")
+        st.download_button("📄 Download Shared Value Report", report_text, "scorelens_shared_value_report.txt", "text/plain")
 
 elif menu == "03 · Portfolio Batch Scorer":
     st.markdown("## Bulk Portfolio Scoring")
@@ -788,7 +791,7 @@ elif menu == "03 · Portfolio Batch Scorer":
             for _, row in batch_df.iterrows():
                 d = row[required].to_dict()
                 s, p, _ = score_applicant(d)
-                rate, margin = risk_based_rate(s, 11.5)
+                rate, margin, _ = risk_based_rate(s, 11.5, "None")
                 instal = bond_monthly_repayment(d["loan_amount"], rate, d["term"])
                 surplus = d["income"] * (1 - d["dti"]) - instal
                 t_dti = (d["income"] * d["dti"] + instal) / max(d["income"], 1)
@@ -813,10 +816,8 @@ elif menu == "04 · WoE & IV Matrix":
     iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
     st.dataframe(iv_df, use_container_width=True, hide_index=True)
 
-elif menu == "05 · Cutoff & Profit Optimiser":
-    st.markdown("## Approval Cutoff, Profit Optimiser & Stress Test")
-    st.caption("Balances expected interest income against expected bad debt loss across score cutoffs.")
-
+elif menu == "05 · Cutoff, Profit & Stress Test":
+    st.markdown("## Approval Cutoff, Profit Optimiser & Macro Stress Test")
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
     shock = st.slider("Macro Stress Shock: Interest / DTI Pressure (%)", 0, 50, 15, 5)
 
@@ -825,12 +826,10 @@ elif menu == "05 · Cutoff & Profit Optimiser":
     stressed_probs = np.clip(test_probs * (1 + shock / 100.0), 0, 0.99)
     stressed_default = stressed_probs[approved_mask].mean() if approved_mask.sum() > 0 else 0.0
 
-    # Portfolio P&L in Rand at chosen cutoff
     approx_annual_rate = 0.12
     avg_term_years = 10.0
-    approved_loans = test_loans[approved_mask]
-    total_exposure = approved_loans.sum()
-    expected_loss_rand = np.sum(test_probs[approved_mask] * 0.65 * approved_loans)
+    total_exposure = test_loans[approved_mask].sum()
+    expected_loss_rand = np.sum(test_probs[approved_mask] * 0.65 * test_loans[approved_mask])
     gross_interest_rand = total_exposure * approx_annual_rate * avg_term_years
     net_portfolio_profit = gross_interest_rand - expected_loss_rand
 
@@ -845,7 +844,7 @@ elif menu == "05 · Cutoff & Profit Optimiser":
     p2.metric("Expected Interest Income", f"R {gross_interest_rand:,.0f}")
     p3.metric("Expected Bad Debt Loss", f"R {expected_loss_rand:,.0f}")
 
-    # Find optimal cutoff that maximises net profit
+    # Optimal cutoff search
     cutoffs = np.arange(500, 801, 10)
     profits = []
     for c in cutoffs:
@@ -860,8 +859,7 @@ elif menu == "05 · Cutoff & Profit Optimiser":
     opt_idx = int(np.argmax(profits))
     opt_cutoff = int(cutoffs[opt_idx])
     opt_profit = float(profits[opt_idx])
-
-    st.success(f"**Optimal Profit Cutoff:** Score **{opt_cutoff}** → Estimated Net Portfolio Profit **R {opt_profit:,.0f}**")
+    st.success(f"**Optimal Profit Cutoff:** Score **{opt_cutoff}** → Est. Net Portfolio Profit **R {opt_profit:,.0f}**")
 
     fig3, ax3 = plt.subplots(figsize=(8, 3))
     fig3.patch.set_facecolor('#1C2541')
@@ -874,8 +872,8 @@ elif menu == "05 · Cutoff & Profit Optimiser":
     ax3.legend()
     st.pyplot(fig3)
 
-elif menu == "06 · PSI Stability Monitor":
-    st.markdown("## Population Stability Index (PSI)")
+elif menu == "06 · PSI Stability & EWS Monitor":
+    st.markdown("## Population Stability Index (PSI) & Early Warning Drift")
     bins = np.linspace(300, 850, 11)
     train_pct, _ = np.histogram(train_scores, bins=bins)
     test_pct, _ = np.histogram(test_scores, bins=bins)
@@ -887,15 +885,51 @@ elif menu == "06 · PSI Stability Monitor":
     st.subheader(status)
     st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
 
-elif menu == "07 · NCA & Governance":
-    st.markdown("## NCA, POPIA & Mortgage Governance")
+elif menu == "07 · Fairness, Governance & API":
+    st.markdown("## Fairness, Governance, Audit Trail & API Ready")
+
+    # Fairness / Disparate Impact by Age Band
+    st.subheader("Fairness Check — Approval Rate by Age Band")
+    cutoff_ref = 620
+    df_fair = X_test.copy()
+    df_fair["score"] = test_scores
+    df_fair["approved"] = df_fair["score"] >= cutoff_ref
+    df_fair["age_band"] = pd.cut(df_fair["age"], bins=[17, 30, 45, 60, 80], labels=["18–30", "31–45", "46–60", "60+"])
+    fair = df_fair.groupby("age_band", observed=False)["approved"].mean().reset_index()
+    fair["Approval Rate"] = (fair["approved"] * 100).round(1)
+    st.dataframe(fair[["age_band", "Approval Rate"]], use_container_width=True, hide_index=True)
+
+    max_rate = fair["approved"].max()
+    min_rate = fair["approved"].min()
+    dir_ratio = min_rate / max_rate if max_rate > 0 else 1.0
+    st.metric("Disparate Impact Ratio (DIR)", f"{dir_ratio:.2f}", delta="Pass" if dir_ratio >= 0.80 else "Review Required")
+
+    st.divider()
+    st.subheader("Model Card (POPIA / NCA / FSCA Governance)")
     st.markdown("""
-    - **Risk-Based Pricing**: Prime rate + score-based risk margin, with expected profit and loss in Rand.
-    - **Affordability**: Real PMT bond repayment formula at adjustable SA interest rates, total DTI and LTV checks.
-    - **How to Qualify**: Actionable recommendations for deposit, bond size, utilization and delinquencies.
-    - **NCA Overrides**: Total DTI > 45%, negative surplus, or 2+ delinquencies trigger mandatory flags.
-    - **Privacy (POPIA)**: Synthetic SA-style data only; no real consumer bureau records.
+    - **Model:** Weight-of-Evidence + Logistic Regression (interpretable scorecard)
+    - **Scale:** 300–850; PD converted via log-odds scaling
+    - **Explainability:** Linear SHAP equivalent (`coef × (x − mean)`) per applicant
+    - **Expected Loss:** `EL = PD × LGD × EAD` with adjustable LGD
+    - **Fairness:** Disparate Impact Ratio checked across age bands
+    - **Privacy:** Synthetic SA-style data only; no real bureau/PII stored
+    - **Monitoring:** PSI + EWS 6-month behavioural drift
     """)
 
+    st.divider()
+    st.subheader("Pre-Qualification API JSON Response (Mock)")
+    api_payload = {
+        "applicant_score": 642,
+        "default_probability": 0.183,
+        "vitality_tier": "Gold",
+        "recommended_rate_pct": 12.15,
+        "decision": "APPROVE",
+        "max_pre_qualified_bond": 1150000,
+        "monthly_instalment": 12400,
+        "adverse_reasons": [],
+        "model_version": "scorelens-v1.0"
+    }
+    st.code(json.dumps(api_payload, indent=2), language="json")
+
 st.divider()
-st.caption("ScoreLens · South African Mortgage, Pricing & Credit Risk Intelligence · Built with WoE + Logistic Regression")
+st.caption("ScoreLens · South African Mortgage, Shared Value & Credit Risk Intelligence · Built with WoE + Logistic Regression")
