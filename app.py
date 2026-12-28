@@ -1136,5 +1136,5 @@ st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 
 
-
+st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
