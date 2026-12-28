@@ -187,23 +187,14 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 3. LIVE ONGOING ANIMATED BACKGROUND + CSS + SPLASH
+# 3. CSS + ANIMATED BACKGROUND + SPLASH (SEPARATE BLOCKS)
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Transparent Streamlit backgrounds so animated layer shows */
-    .stApp {
-        background: transparent !important;
-        color: #E2E8F0;
-    }
-    [data-testid="stAppViewContainer"] {
-        background: transparent !important;
-    }
-    [data-testid="stHeader"] {
-        background: transparent !important;
-    }
+    .stApp { background: transparent !important; color: #E2E8F0; }
+    [data-testid="stAppViewContainer"] { background: transparent !important; }
+    [data-testid="stHeader"] { background: transparent !important; }
 
-    /* Animated background layer */
     #credit-anim-bg {
         position: fixed;
         inset: 0;
@@ -215,13 +206,11 @@ st.markdown("""
         background: radial-gradient(circle at 50% 35%, #11274a 0%, #0B132B 55%, #060B18 100%);
     }
 
-    /* Push app content above background */
     .main, section.main, [data-testid="stAppViewContainer"] > .main {
         position: relative;
         z-index: 2;
     }
 
-    /* Rotating radar rings */
     .radar-ring {
         position: absolute;
         top: 50%; left: 50%;
@@ -249,7 +238,6 @@ st.markdown("""
         to   { transform: rotate(360deg); }
     }
 
-    /* Flowing credit-risk waves */
     .risk-svg-layer {
         position: absolute;
         inset: 0;
@@ -257,15 +245,9 @@ st.markdown("""
         height: 100%;
         opacity: 0.88;
     }
-    .wave-a {
-        animation: waveDrift 12s ease-in-out infinite alternate;
-    }
-    .wave-b {
-        animation: waveDrift 18s ease-in-out infinite alternate-reverse;
-    }
-    .candle-group {
-        animation: candlePulse 4s ease-in-out infinite alternate;
-    }
+    .wave-a { animation: waveDrift 12s ease-in-out infinite alternate; }
+    .wave-b { animation: waveDrift 18s ease-in-out infinite alternate-reverse; }
+    .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
     @keyframes waveDrift {
         0%   { transform: translateX(-40px); }
         100% { transform: translateX(40px); }
@@ -275,7 +257,6 @@ st.markdown("""
         100% { opacity: 0.95; }
     }
 
-    /* Floating credit particles */
     .particle {
         position: absolute;
         width: 6px; height: 6px;
@@ -298,7 +279,6 @@ st.markdown("""
         100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
     }
 
-    /* SPLASH OVERLAY (LOGO ANIMATION PRESERVED) */
     .splash-overlay {
         position: fixed;
         inset: 0;
@@ -346,7 +326,6 @@ st.markdown("""
         to   { transform: scaleX(1); }
     }
 
-    /* SIDEBAR & CARDS */
     section[data-testid="stSidebar"] {
         background-color: rgba(14, 24, 45, 0.94);
         border-right: 1px solid #1E3A5F;
@@ -422,88 +401,80 @@ st.markdown("""
         box-shadow: 0 0 14px rgba(16,185,129,0.28);
     }
 </style>
+""", unsafe_allow_html=True)
 
-<!-- ONGOING ANIMATED CREDIT RISK LAYER -->
+st.markdown("""
 <div id="credit-anim-bg">
-    <div class="radar-ring"></div>
-    <div class="radar-ring r2"></div>
-    <div class="radar-ring r3"></div>
-
-    <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            <linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#10B981" stop-opacity="0.45"/>
-                <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.35"/>
-                <stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/>
-            </linearGradient>
-            <linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#0D9488" stop-opacity="0.30"/>
-                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.25"/>
-            </linearGradient>
-        </defs>
-
-        <g class="wave-a">
-            <path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/>
-            <path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.65"/>
-        </g>
-        <g class="wave-b">
-            <path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/>
-            <path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.45"/>
-        </g>
-
-        <g class="candle-group">
-            <line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.55"/>
-            <rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.40"/>
-
-            <line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
-            <rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.40"/>
-
-            <line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
-            <rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.40"/>
-
-            <line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.55"/>
-            <rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.40"/>
-
-            <line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
-            <rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.40"/>
-
-            <line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
-            <rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.40"/>
-        </g>
-
-        <circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.35"/>
-    </svg>
-
-    <div class="particle p1"></div>
-    <div class="particle p2"></div>
-    <div class="particle p3"></div>
-    <div class="particle p4"></div>
-    <div class="particle p5"></div>
-    <div class="particle p6"></div>
+<div class="radar-ring"></div>
+<div class="radar-ring r2"></div>
+<div class="radar-ring r3"></div>
+<svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0%" stop-color="#10B981" stop-opacity="0.45"/>
+<stop offset="50%" stop-color="#38BDF8" stop-opacity="0.35"/>
+<stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/>
+</linearGradient>
+<linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0%" stop-color="#0D9488" stop-opacity="0.30"/>
+<stop offset="100%" stop-color="#38BDF8" stop-opacity="0.25"/>
+</linearGradient>
+</defs>
+<g class="wave-a">
+<path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/>
+<path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.65"/>
+</g>
+<g class="wave-b">
+<path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/>
+<path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.45"/>
+</g>
+<g class="candle-group">
+<line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+<rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.40"/>
+<line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
+<rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.40"/>
+<line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+<rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.40"/>
+<line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.55"/>
+<rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.40"/>
+<line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+<rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.40"/>
+<line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
+<rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.40"/>
+</g>
+<circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.35"/>
+</svg>
+<div class="particle p1"></div>
+<div class="particle p2"></div>
+<div class="particle p3"></div>
+<div class="particle p4"></div>
+<div class="particle p5"></div>
+<div class="particle p6"></div>
 </div>
+""", unsafe_allow_html=True)
 
-<!-- LOGO SPLASH ANIMATION PRESERVED -->
+st.markdown("""
 <div class="splash-overlay">
-    <div class="splash-logo-ring">
-        <svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="lensGradSplash" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#10B981"/>
-              <stop offset="100%" stop-color="#0D9488"/>
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGradSplash)" stroke-width="3"/>
-          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
-          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
-        </svg>
-    </div>
-    <div class="splash-title">SCORELENS</div>
-    <div class="splash-sub">SA CREDIT DECISION ENGINE</div>
-    <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-        ✓ WoE Binning &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Breakdown
-    </div>
-    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+<div class="splash-logo-ring">
+<svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="lensGradSplash" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+<stop offset="0%" stop-color="#10B981"/>
+<stop offset="100%" stop-color="#0D9488"/>
+</linearGradient>
+</defs>
+<circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGradSplash)" stroke-width="3"/>
+<circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+<circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+</svg>
+</div>
+<div class="splash-title">SCORELENS</div>
+<div class="splash-sub">SA CREDIT DECISION ENGINE</div>
+<div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
+✓ WoE Binning &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Breakdown
+</div>
+<div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -537,25 +508,25 @@ with st.sidebar:
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
-    <div class="brand-left">
-        <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#10B981"/>
-              <stop offset="100%" stop-color="#0D9488"/>
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
-          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
-          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
-        </svg>
-        <div>
-            <div class="brand-name">SCORELENS</div>
-            <div class="brand-sub">CREDIT RISK INTELLIGENCE</div>
-        </div>
-    </div>
-    <div class="brand-right">SA Credit Risk · NCA-Aware Decisioning</div>
+<div class="brand-left">
+<svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+<stop offset="0%" stop-color="#10B981"/>
+<stop offset="100%" stop-color="#0D9488"/>
+</linearGradient>
+</defs>
+<circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
+<circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+<circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+</svg>
+<div>
+<div class="brand-name">SCORELENS</div>
+<div class="brand-sub">CREDIT RISK INTELLIGENCE</div>
+</div>
+</div>
+<div class="brand-right">SA Credit Risk · NCA-Aware Decisioning</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -564,15 +535,15 @@ st.markdown("""
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
     st.markdown("""
-    <div class="hero-box">
-        <div class="hero-title">South African Credit Intelligence</div>
-        <div class="hero-text">
-            ScoreLens helps lenders understand how every applicant is scored—and <b>why</b>—before approving,
-            reviewing, or declining credit. Every decision is transparent, auditable, and aligned with
-            NCA affordability principles.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+<div class="hero-box">
+<div class="hero-title">South African Credit Intelligence</div>
+<div class="hero-text">
+ScoreLens helps lenders understand how every applicant is scored—and <b>why</b>—before approving,
+reviewing, or declining credit. Every decision is transparent, auditable, and aligned with
+NCA affordability principles.
+</div>
+</div>
+""", unsafe_allow_html=True)
 
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
