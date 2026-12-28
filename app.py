@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -1133,3 +1134,7 @@ elif menu == "07 · Fairness, Math Model Card & API":
 
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
+
+
+
+# Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
