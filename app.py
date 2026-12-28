@@ -7,35 +7,148 @@ from sklearn.metrics import roc_auc_score
 import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------
-# 1. PAGE CONFIG & CUSTOM STYLING
+# 1. PAGE CONFIG & CREDIT-APPROPRIATE THEME
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | Credit Risk Decision Workbench",
-    page_icon="⚡",
-    layout="wide"
+    page_title="ScoreLens | Credit Risk Intelligence",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
+# Custom Credit-Finance CSS (Deep Navy + Emerald Teal + Crimson)
 st.markdown("""
 <style>
-    .main-title { font-size: 2.2rem; font-weight: 800; color: #0F172A; margin-bottom: 0.1rem; }
-    .sub-title { font-size: 1.0rem; color: #475569; margin-bottom: 1.2rem; }
-    .kpi-card {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
+    /* Main Background */
+    .stApp {
+        background-color: #0B132B;
+        color: #E2E8F0;
+    }
+
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #111C33;
+        border-right: 1px solid #1E3A5F;
+    }
+    section[data-testid="stSidebar"] h1, 
+    section[data-testid="stSidebar"] h2, 
+    section[data-testid="stSidebar"] h3 {
+        color: #10B981;
+    }
+
+    /* Top Header Bar */
+    .top-brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #111C33;
+        border-bottom: 2px solid #10B981;
+        padding: 0.8rem 1.5rem;
+        border-radius: 0 0 12px 12px;
+        margin-bottom: 1.5rem;
+    }
+    .brand-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .brand-logo {
+        background: #10B981;
+        color: #0B132B;
+        font-weight: 900;
+        font-size: 1.3rem;
+        padding: 6px 12px;
+        border-radius: 8px;
+        letter-spacing: 1px;
+    }
+    .brand-name {
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: #F8FAFC;
+    }
+    .brand-right {
+        font-size: 0.85rem;
+        color: #94A3B8;
+        font-weight: 500;
+    }
+
+    /* Metric Cards */
+    .credit-card {
+        background: #1C2541;
+        border: 1px solid #3A506B;
         border-radius: 12px;
         padding: 1rem 1.2rem;
-        text-align: left;
+        margin-bottom: 1rem;
     }
-    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.8px; color: #64748B; font-weight: 600; }
-    .kpi-value { font-size: 1.65rem; font-weight: 800; color: #0F172A; margin-top: 0.2rem; }
-    .badge-approve { background: #DCFCE7; color: #166534; padding: 6px 14px; border-radius: 20px; font-weight: 700; display: inline-block; }
-    .badge-review  { background: #FEF3C7; color: #92400E; padding: 6px 14px; border-radius: 20px; font-weight: 700; display: inline-block; }
-    .badge-decline { background: #FEE2E2; color: #991B1B; padding: 6px 14px; border-radius: 20px; font-weight: 700; display: inline-block; }
+    .credit-card .label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #94A3B8;
+        font-weight: 600;
+    }
+    .credit-card .value {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 0.2rem;
+    }
+    .credit-card .delta-safe {
+        color: #10B981;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    /* Status Badges */
+    .badge-approve {
+        background: rgba(16, 185, 129, 0.18);
+        color: #10B981;
+        border: 1px solid #10B981;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-weight: 800;
+        display: inline-block;
+    }
+    .badge-review {
+        background: rgba(245, 158, 11, 0.18);
+        color: #F59E0B;
+        border: 1px solid #F59E0B;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-weight: 800;
+        display: inline-block;
+    }
+    .badge-decline {
+        background: rgba(239, 68, 68, 0.18);
+        color: #EF4444;
+        border: 1px solid #EF4444;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-weight: 800;
+        display: inline-block;
+    }
+
+    /* Sidebar Menu Radio Styling */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: #1C2541;
+        border: 1px solid #2D3E5E;
+        padding: 10px 14px;
+        border-radius: 10px;
+        margin-bottom: 8px;
+        color: #E2E8F0 !important;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+        border-color: #10B981;
+        background: #23304F;
+    }
 </style>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. MODEL TRAINING & BINNING ENGINE (CACHED)
+# 2. MODEL TRAINING & SCORECARD ENGINE (CACHED)
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -122,7 +235,6 @@ def train_scorecard():
     df_eval["cum_good"] = (df_eval["y"] == 0).cumsum() / (df_eval["y"] == 0).sum()
     ks = (df_eval["cum_bad"] - df_eval["cum_good"]).abs().max()
 
-    # Precompute training scores distribution
     train_scores = []
     for _, row in X_train_woe.iterrows():
         p = lr.predict_proba(pd.DataFrame([row]))[0, 1]
@@ -130,7 +242,6 @@ def train_scorecard():
         train_scores.append(max(300, min(850, s)))
     train_scores = np.array(train_scores)
 
-    # Precompute test set scores & probs for fast simulation tabs
     test_scores, test_probs = [], []
     for _, row in X_test_woe.iterrows():
         p = lr.predict_proba(pd.DataFrame([row]))[0, 1]
@@ -184,36 +295,80 @@ def policy_evaluate(d, score):
 
 
 # ---------------------------------------------------------
-# 3. HEADER & TOP EXECUTIVE METRICS
+# 3. TOP CORNER BRAND BAR (CREDIT SCORE THEME)
 # ---------------------------------------------------------
-st.markdown('<div class="main-title">⚡ ScoreLens</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">Quantitative Credit Scorecard & Explainable Decision Engine (SA NCA-Aware)</div>', unsafe_allow_html=True)
-
-k1, k2, k3, k4 = st.columns(4)
-k1.markdown(f'<div class="kpi-card"><div class="kpi-label">Test ROC-AUC</div><div class="kpi-value">{auc:.3f}</div></div>', unsafe_allow_html=True)
-k2.markdown(f'<div class="kpi-card"><div class="kpi-label">Gini Index</div><div class="kpi-value">{gini:.3f}</div></div>', unsafe_allow_html=True)
-k3.markdown(f'<div class="kpi-card"><div class="kpi-label">KS Statistic</div><div class="kpi-value">{ks:.3f}</div></div>', unsafe_allow_html=True)
-k4.markdown('<div class="kpi-card"><div class="kpi-label">Score Range</div><div class="kpi-value">300 – 850</div></div>', unsafe_allow_html=True)
-
-st.write("")
+st.markdown("""
+<div class="top-brand">
+    <div class="brand-left">
+        <div class="brand-logo">SL</div>
+        <div class="brand-name">SCORELENS</div>
+    </div>
+    <div class="brand-right">SA Credit Risk Intelligence · NCA-Aware Decisioning</div>
+</div>
+""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 4. WORKSPACE TABS
+# 4. SIDEBAR NAVIGATION MENU (LIKE FLOORDIAL BUT CREDIT-SPECIFIC)
 # ---------------------------------------------------------
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "🎯 Applicant Assessment",
-    "📂 Batch Portfolio Scorer",
-    "📊 WoE & IV Feature Matrix",
-    "🎛️ Cutoff & P&L Simulator",
-    "📡 PSI Stability Monitor"
-])
+with st.sidebar:
+    st.markdown("### 🛡️ ScoreLens Menu")
+    st.caption("Select a module to explore credit intelligence")
+    menu = st.radio(
+        "Navigation",
+        [
+            "01 · Credit Intelligence",
+            "02 · Applicant Scorecard",
+            "03 · Portfolio Batch Scorer",
+            "04 · WoE & IV Matrix",
+            "05 · Cutoff Simulator",
+            "06 · PSI Stability Monitor",
+            "07 · NCA & Governance"
+        ],
+        label_visibility="collapsed"
+    )
+    st.divider()
+    st.markdown("#### Model Performance")
+    st.metric("Test ROC-AUC", f"{auc:.3f}")
+    st.metric("Gini Coefficient", f"{gini:.3f}")
+    st.metric("KS Statistic", f"{ks:.3f}")
+    st.caption("Synthetic SA retail credit data · 300–850 scale")
 
-# =========================================================
-# TAB 1: SINGLE APPLICANT ASSESSMENT
-# =========================================================
-with tab1:
+
+# ---------------------------------------------------------
+# 5. MODULE PAGES
+# ---------------------------------------------------------
+
+# --- 01: CREDIT INTELLIGENCE (Landing Overview) ---
+if menu == "01 · Credit Intelligence":
+    st.markdown("## South African Credit Intelligence")
+    st.markdown(
+        "ScoreLens helps lenders understand how every applicant is scored—and **why**—"
+        "before approving, reviewing, or declining credit. Every decision is transparent, "
+        "auditable, and aligned with NCA affordability principles."
+    )
+
+    st.divider()
+    st.markdown("### What your scorecard isn’t telling you")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.markdown('<div class="credit-card"><div class="label">Question 1</div><div class="value" style="font-size:1.1rem;">Is high income hiding over-indebtedness?</div><p style="color:#94A3B8;margin-top:0.5rem;">A high earner with 65% DTI can default faster than a moderate earner with 25% DTI.</p></div>', unsafe_allow_html=True)
+    with c2:
+        st.markdown('<div class="credit-card"><div class="label">Question 2</div><div class="value" style="font-size:1.1rem;">Which factors actually move the score?</div><p style="color:#94A3B8;margin-top:0.5rem;">SHAP-equivalent driver charts show exact log-odds impact per feature.</p></div>', unsafe_allow_html=True)
+    with c3:
+        st.markdown('<div class="credit-card"><div class="label">Question 3</div><div class="value" style="font-size:1.1rem;">Did the last cutoff change work?</div><p style="color:#94A3B8;margin-top:0.5rem;">Simulate approval rates and bad debt avoided before rolling out policy.</p></div>', unsafe_allow_html=True)
+
+    st.divider()
+    st.markdown("### Core Capabilities")
+    f1, f2, f3, f4 = st.columns(4)
+    f1.metric("Explainability", "Linear SHAP")
+    f2.metric("Compliance", "NCA / POPIA")
+    f3.metric("Score Scale", "300 – 850")
+    f4.metric("Monitoring", "PSI Ready")
+
+# --- 02: APPLICANT SCORECARD ---
+elif menu == "02 · Applicant Scorecard":
+    st.markdown("## Applicant Credit Assessment")
     with st.form("credit_form"):
-        st.subheader("Applicant Financial Profile")
         c1, c2, c3, c4 = st.columns(4)
         with c1:
             age = st.number_input("Age", 18, 80, 32)
@@ -228,7 +383,7 @@ with tab1:
             dti = st.slider("Debt-to-Income Ratio", 0.0, 1.0, 0.35, 0.01)
             utilization = st.slider("Credit Utilization", 0.0, 1.0, 0.60, 0.01)
 
-        submitted = st.form_submit_button("Run Credit Assessment", use_container_width=True, type="primary")
+        submitted = st.form_submit_button("Calculate Credit Score", use_container_width=True, type="primary")
 
     if submitted:
         data = {
@@ -242,32 +397,22 @@ with tab1:
         st.divider()
         r1, r2, r3, r4 = st.columns(4)
         r1.metric("Credit Score", f"{score} / 850")
-        r2.metric("Probability of Default", f"{prob:.1%}")
+        r2.metric("Default Probability", f"{prob:.1%}")
         r3.metric("Risk Tier", "Low Risk" if prob < 0.2 else ("Medium Risk" if prob < 0.5 else "High Risk"))
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
-        r4.markdown(f"**Policy Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
+        r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
 
-        # Affordability & Breakeven Analysis
         monthly_instalment = loan_amount / max(term, 1)
         monthly_surplus = income * (1 - dti) - monthly_instalment
-        surplus_pct = monthly_surplus / max(income, 1)
-
-        st.markdown("#### Affordability & Cashflow Check")
-        a1, a2, a3 = st.columns(3)
-        a1.metric("Indicative Monthly Instalment", f"R {monthly_instalment:,.0f}")
-        a2.metric("Post-Debt Monthly Surplus", f"R {monthly_surplus:,.0f}")
-        a3.metric("Surplus-to-Income Margin", f"{surplus_pct:.1%}")
+        st.info(f"**Indicative Monthly Instalment:** R {monthly_instalment:,.0f} | **Monthly Affordability Surplus:** R {monthly_surplus:,.0f}")
 
         if flags:
-            st.error("**Policy Override Warnings:**\n" + "\n".join([f"- {f}" for f in flags]))
-        else:
-            st.success("No NCA affordability or policy override flags triggered.")
+            st.warning("**NCA Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
 
-        # Factor Breakdown + Score Curve
         st.divider()
-        col_chart1, col_chart2 = st.columns([1.3, 1])
-        with col_chart1:
-            st.subheader("Explainable Risk Drivers (SHAP-Equivalent)")
+        col_a, col_b = st.columns([1.3, 1])
+        with col_a:
+            st.subheader("Explainable Factor Breakdown")
             coefs = lr.coef_[0]
             x_val = input_woe.iloc[0].values
             x_mean = background_woe.mean().values
@@ -275,57 +420,41 @@ with tab1:
             contrib = pd.Series(shap_vals, index=input_woe.columns).sort_values()
 
             fig, ax = plt.subplots(figsize=(7, 3.8))
-            colors = ["#DC2626" if v > 0 else "#16A34A" for v in contrib.values]
+            fig.patch.set_facecolor('#1C2541')
+            ax.set_facecolor('#1C2541')
+            colors = ["#EF4444" if v > 0 else "#10B981" for v in contrib.values]
             ax.barh(contrib.index, contrib.values, color=colors)
-            ax.axvline(0, color="#334155", linewidth=0.9)
-            ax.set_xlabel("Impact on Default Log-Odds (+ Risk / - Safe)")
+            ax.axvline(0, color="#94A3B8", linewidth=0.8)
+            ax.set_xlabel("Impact on Default Log-Odds", color="#E2E8F0")
+            ax.tick_params(colors="#E2E8F0")
             st.pyplot(fig)
 
-        with col_chart2:
-            st.subheader("Population Percentile")
+        with col_b:
+            st.subheader("Population Distribution")
             fig2, ax2 = plt.subplots(figsize=(6, 3.8))
+            fig2.patch.set_facecolor('#1C2541')
+            ax2.set_facecolor('#1C2541')
             ax2.hist(train_scores, bins=25, color="#3B82F6", alpha=0.65)
-            ax2.axvline(score, color="#DC2626", linestyle="--", linewidth=2.2, label=f"Applicant ({score})")
-            ax2.set_xlabel("Score")
-            ax2.set_ylabel("Applicants")
+            ax2.axvline(score, color="#EF4444", linestyle="--", linewidth=2, label=f"Applicant: {score}")
+            ax2.set_xlabel("Score", color="#E2E8F0")
+            ax2.set_ylabel("Count", color="#E2E8F0")
+            ax2.tick_params(colors="#E2E8F0")
             ax2.legend()
             st.pyplot(fig2)
 
-        # Adverse Action Codes
         top_risk = contrib[contrib > 0].sort_values(ascending=False).head(3)
         if len(top_risk) > 0:
-            st.subheader("Adverse Action Reason Codes (NCA Style)")
+            st.subheader("Adverse Action Reasons (NCA Style)")
             for feat, val in top_risk.items():
                 st.markdown(f"- **`{feat.upper()}_RISK`**: Increased default log-odds by `+{val:.2f}`.")
 
-        # What-If Simulator
-        st.divider()
-        st.subheader("What-If Credit Restructuring Simulator")
-        w1, w2 = st.columns(2)
-        with w1:
-            new_dti = st.slider("Simulate Lower DTI", 0.0, 1.0, float(dti), 0.01)
-        with w2:
-            new_util = st.slider("Simulate Lower Utilization", 0.0, 1.0, float(utilization), 0.01)
-        whatif_data = dict(data)
-        whatif_data["dti"] = new_dti
-        whatif_data["utilization"] = new_util
-        wi_score, wi_prob, _ = score_applicant(whatif_data)
-        st.metric("Simulated Score", wi_score, delta=f"{wi_score - score:+d} pts vs current")
-
-# =========================================================
-# TAB 2: BATCH PORTFOLIO SCORER
-# =========================================================
-with tab2:
-    st.subheader("Bulk Application Scoring")
-    st.caption("Upload a CSV containing: age, income, loan_amount, term, emp_years, delinquencies, dti, utilization")
-
-    # Provide sample CSV download
+# --- 03: PORTFOLIO BATCH SCORER ---
+elif menu == "03 · Portfolio Batch Scorer":
+    st.markdown("## Bulk Portfolio Scoring")
+    st.caption("Required columns: age, income, loan_amount, term, emp_years, delinquencies, dti, utilization")
     sample_df = pd.DataFrame([{
         "age": 29, "income": 22000, "loan_amount": 90000, "term": 36,
         "emp_years": 3, "delinquencies": 0, "dti": 0.28, "utilization": 0.40
-    }, {
-        "age": 45, "income": 15000, "loan_amount": 180000, "term": 48,
-        "emp_years": 1, "delinquencies": 2, "dti": 0.55, "utilization": 0.90
     }])
     st.download_button("Download Sample Input CSV", sample_df.to_csv(index=False).encode("utf-8"), "sample_applicants.csv", "text/csv")
 
@@ -343,89 +472,72 @@ with tab2:
                     **d,
                     "Credit_Score": s,
                     "Default_Prob": round(p, 4),
-                    "Risk_Tier": "Low" if p < 0.2 else ("Medium" if p < 0.5 else "High"),
                     "Decision": dec,
-                    "Policy_Flags": "; ".join(fl)
+                    "Flags": "; ".join(fl)
                 })
             res_df = pd.DataFrame(rows)
             st.dataframe(res_df, use_container_width=True)
-            st.download_button(
-                "Download Scored Portfolio CSV",
-                res_df.to_csv(index=False).encode("utf-8"),
-                "scorelens_portfolio_scored.csv",
-                "text/csv"
-            )
+            st.download_button("Download Scored CSV", res_df.to_csv(index=False).encode("utf-8"), "scorelens_results.csv", "text/csv")
         else:
-            st.error("Uploaded CSV is missing one or more required columns.")
+            st.error("CSV missing required columns.")
 
-# =========================================================
-# TAB 3: WOE & IV FEATURE MATRIX
-# =========================================================
-with tab3:
-    st.subheader("Weight of Evidence & Information Value Summary")
+# --- 04: WOE & IV MATRIX ---
+elif menu == "04 · WoE & IV Matrix":
+    st.markdown("## Weight of Evidence & Information Value Matrix")
     iv_df = pd.DataFrame({
         "Feature": list(iv_summary.keys()),
         "Information Value (IV)": [round(v, 4) for v in iv_summary.values()]
     }).sort_values("Information Value (IV)", ascending=False)
-
     def iv_rating(iv):
-        if iv < 0.02: return "Not Predictive"
+        if iv < 0.02: return "Unpredictive"
         elif iv < 0.10: return "Weak"
         elif iv < 0.30: return "Medium"
         elif iv < 0.50: return "Strong"
-        else: return "Very Strong / Check Leakage"
-
-    iv_df["Predictive Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
+        else: return "Suspicious"
+    iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
     st.dataframe(iv_df, use_container_width=True, hide_index=True)
-    st.caption("Standard credit scoring benchmark: IV > 0.02 predictive, 0.10–0.30 medium, > 0.30 strong.")
 
-# =========================================================
-# TAB 4: CUTOFF & PORTFOLIO P&L SIMULATOR
-# =========================================================
-with tab4:
-    st.subheader("Approval Cutoff & Expected Default Exposure")
-    cutoff = st.slider("Minimum Credit Score Cutoff", 300, 850, 620, 5)
+# --- 05: CUTOFF SIMULATOR ---
+elif menu == "05 · Cutoff Simulator":
+    st.markdown("## Approval Cutoff & Portfolio Simulator")
+    cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
     approved_mask = test_scores >= cutoff
-    approval_rate = approved_mask.mean()
-    exp_default_rate = test_probs[approved_mask].mean() if approved_mask.sum() > 0 else 0.0
-    bad_rate_captured = 1 - (test_probs[approved_mask].sum() / max(test_probs.sum(), 1e-6))
-
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Approval Rate", f"{approval_rate:.1%}")
-    s2.metric("Approved Book Default Rate", f"{exp_default_rate:.1%}")
-    s3.metric("Bad Debt Avoided", f"{bad_rate_captured:.1%}")
-    s4.metric("Approved Count", f"{approved_mask.sum()} / {len(test_scores)}")
+    st.metric("Approval Rate", f"{approved_mask.mean():.1%}")
+    st.metric("Expected Default Rate of Approved Book", f"{test_probs[approved_mask].mean() if approved_mask.sum()>0 else 0:.1%}")
+    st.metric("Approved Applicants", f"{approved_mask.sum()} / {len(test_scores)}")
 
     fig3, ax3 = plt.subplots(figsize=(8, 3))
-    ax3.hist(test_scores, bins=30, color="#0EA5E9", alpha=0.7)
-    ax3.axvline(cutoff, color="#DC2626", linestyle="--", linewidth=2, label=f"Cutoff: {cutoff}")
-    ax3.set_xlabel("Credit Score")
-    ax3.set_ylabel("Test Applicants")
-    ax3.legend()
+    fig3.patch.set_facecolor('#1C2541')
+    ax3.set_facecolor('#1C2541')
+    ax3.hist(test_scores, bins=30, color="#10B981", alpha=0.7)
+    ax3.axvline(cutoff, color="#EF4444", linestyle="--", linewidth=2)
+    ax3.set_xlabel("Credit Score", color="#E2E8F0")
+    ax3.tick_params(colors="#E2E8F0")
     st.pyplot(fig3)
 
-# =========================================================
-# TAB 5: PSI STABILITY MONITOR
-# =========================================================
-with tab5:
-    st.subheader("Population Stability Index (PSI) Monitor")
+# --- 06: PSI MONITOR ---
+elif menu == "06 · PSI Stability Monitor":
+    st.markdown("## Population Stability Index (PSI)")
     bins = np.linspace(300, 850, 11)
     train_pct, _ = np.histogram(train_scores, bins=bins)
     test_pct, _ = np.histogram(test_scores, bins=bins)
     train_pct = np.maximum(train_pct / train_pct.sum(), 0.0001)
     test_pct = np.maximum(test_pct / test_pct.sum(), 0.0001)
     psi = np.sum((test_pct - train_pct) * np.log(test_pct / train_pct))
-
-    if psi < 0.1:
-        status_text = "🟢 STABLE (No distribution shift)"
-    elif psi < 0.25:
-        status_text = "🟠 MONITOR (Moderate shift)"
-    else:
-        status_text = "🔴 ALERT (Significant shift)"
-
+    status = "🟢 STABLE" if psi < 0.1 else ("🟠 MONITOR" if psi < 0.25 else "🔴 ALERT")
     st.metric("PSI Value", f"{psi:.4f}")
-    st.subheader(status_text)
-    st.caption("PSI < 0.10: Stable | 0.10 – 0.25: Monitor | > 0.25: Recalibrate model")
+    st.subheader(status)
+    st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
+
+# --- 07: NCA & GOVERNANCE ---
+elif menu == "07 · NCA & Governance":
+    st.markdown("## NCA, POPIA & Governance")
+    st.markdown("""
+    - **Affordability Overrides**: DTI > 45% or 2+ delinquencies trigger mandatory policy flags.
+    - **Explainability**: Every score provides SHAP-equivalent factor breakdown and adverse action reason codes.
+    - **Privacy (POPIA)**: This demo uses synthetic SA-style data; production deployments must enforce access control and data minimization.
+    - **Monitoring**: PSI tracks score distribution drift across batches.
+    """)
 
 st.divider()
-st.caption("ScoreLens Workbench · Built for South African retail credit analytics · Synthetic SA-style data")
+st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
