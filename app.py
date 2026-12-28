@@ -688,4 +688,16 @@ elif menu == "06 · PSI Stability Monitor":
     status = "🟢 STABLE" if psi < 0.1 else ("🟠 MONITOR" if psi < 0.25 else "🔴 ALERT")
     st.metric("PSI Value", f"{psi:.4f}")
     st.subheader(status)
-    st.caption("PSI < 0.10 Stable | 
+    st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
+
+elif menu == "07 · NCA & Governance":
+    st.markdown("## NCA, POPIA & Governance")
+    st.markdown("""
+    - **Affordability Overrides**: DTI > 45% or 2+ delinquencies trigger mandatory policy flags.
+    - **Explainability**: Every score provides SHAP-equivalent factor breakdown and adverse action reason codes.
+    - **Privacy (POPIA)**: This demo uses synthetic SA-style data; production deployments must enforce access control and data minimization.
+    - **Monitoring**: PSI tracks score distribution drift across batches.
+    """)
+
+st.divider()
+st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")               
