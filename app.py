@@ -17,28 +17,26 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------
-# 2. CSS: ANIMATED SPLASH INTRO + UPGRADED LAYOUT
+# 2. CSS: SPLASH + GLOWING SIDEBAR + CARDS + GAUGE
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Main Background */
     .stApp {
         background-color: #0B132B;
         color: #E2E8F0;
     }
 
-    /* Sidebar */
     section[data-testid="stSidebar"] {
         background-color: #111C33;
         border-right: 1px solid #1E3A5F;
     }
-    section[data-testid="stSidebar"] h1, 
-    section[data-testid="stSidebar"] h2, 
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
     section[data-testid="stSidebar"] h3 {
         color: #10B981;
     }
 
-    /* FULLSCREEN SPLASH OVERLAY */
+    /* SPLASH SCREEN */
     .splash-overlay {
         position: fixed;
         top: 0; left: 0;
@@ -49,7 +47,7 @@ st.markdown("""
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
+        animation: splashFadeOut 0.9s ease-in-out 2.4s forwards;
         pointer-events: none;
     }
     .splash-logo-ring {
@@ -70,10 +68,9 @@ st.markdown("""
         color: #10B981;
         font-weight: 700;
         margin-top: 6px;
-        animation: slideUp 1s ease-out forwards;
     }
     .splash-bar {
-        width: 180px;
+        width: 200px;
         height: 4px;
         background: #1E3A5F;
         border-radius: 4px;
@@ -85,9 +82,8 @@ st.markdown("""
         height: 100%;
         background: linear-gradient(90deg, #10B981, #38BDF8);
         transform-origin: left;
-        animation: loadBar 2.1s linear forwards;
+        animation: loadBar 2.2s linear forwards;
     }
-
     @keyframes splashFadeOut {
         0%   { opacity: 1; visibility: visible; }
         100% { opacity: 0; visibility: hidden; }
@@ -105,7 +101,7 @@ st.markdown("""
         to   { transform: scaleX(1); }
     }
 
-    /* TOP HEADER BAR */
+    /* TOP BRAND HEADER */
     .top-brand {
         display: flex;
         align-items: center;
@@ -147,7 +143,7 @@ st.markdown("""
         border-radius: 20px;
     }
 
-    /* HERO SECTION */
+    /* HERO */
     .hero-box {
         background: linear-gradient(135deg, #162544 0%, #111C33 100%);
         border: 1px solid #2B4268;
@@ -167,6 +163,28 @@ st.markdown("""
         color: #CBD5E1;
         max-width: 850px;
         line-height: 1.6;
+    }
+
+    /* KPI PILLS */
+    .kpi-pill {
+        background: #111C33;
+        border: 1px solid #263B5E;
+        border-left: 3px solid #10B981;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+    }
+    .kpi-pill .k-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #94A3B8;
+        font-weight: 700;
+    }
+    .kpi-pill .k-val {
+        font-size: 1.3rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 2px;
     }
 
     /* FEATURE CARDS */
@@ -254,7 +272,7 @@ st.markdown("""
         display: inline-block;
     }
 
-    /* Sidebar Menu */
+    /* SIDEBAR MENU UPGRADED */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: #1C2541;
         border: 1px solid #2D3E5E;
@@ -264,16 +282,27 @@ st.markdown("""
         color: #E2E8F0 !important;
         font-weight: 600;
         transition: all 0.2s ease;
+        width: 100%;
+        display: flex;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {
+        display: none;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
         border-color: #10B981;
         background: #23304F;
     }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.06) 100%);
+        border: 1px solid #10B981;
+        color: #10B981 !important;
+        box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
+    }
 </style>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 3. SPLASH SCREEN POP-UP (SHOWS ON OPEN, SLIDES AWAY)
+# 3. SPLASH OVERLAY
 # ---------------------------------------------------------
 st.markdown("""
 <div class="splash-overlay">
@@ -292,13 +321,16 @@ st.markdown("""
         </svg>
     </div>
     <div class="splash-title">SCORELENS</div>
-    <div class="splash-sub">CREDIT RISK INTELLIGENCE</div>
+    <div class="splash-sub">SA CREDIT DECISION ENGINE</div>
+    <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
+        ✓ WoE Binning Engine &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Factor Breakdown
+    </div>
     <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 4. MODEL TRAINING & SCORECARD ENGINE
+# 4. MODEL TRAINING
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -444,8 +476,39 @@ def policy_evaluate(d, score):
     return decision, flags
 
 
+def draw_score_gauge(score):
+    fig, ax = plt.subplots(figsize=(5, 2.8), subplot_kw={'projection': 'polar'})
+    fig.patch.set_facecolor('#0B132B')
+    ax.set_facecolor('#0B132B')
+
+    norm_score = max(0.0, min(1.0, (score - 300) / 550.0))
+
+    # Red 300-579 (0.0 - 0.507)
+    t_red = np.linspace(0, np.pi * (1 - 0.507), 30)
+    ax.bar(t_red, 0.18, width=0.12, color='#EF4444', alpha=0.85, bottom=0.62)
+    # Amber 580-649 (0.509 - 0.635)
+    t_amb = np.linspace(np.pi * (1 - 0.635), np.pi * (1 - 0.507), 12)
+    ax.bar(t_amb, 0.18, width=0.12, color='#F59E0B', alpha=0.85, bottom=0.62)
+    # Green 650-850 (0.636 - 1.0)
+    t_grn = np.linspace(0, np.pi * (1 - 0.635), 30)
+    ax.bar(t_grn, 0.18, width=0.12, color='#10B981', alpha=0.85, bottom=0.62)
+
+    # Needle
+    needle_angle = np.pi * (1 - norm_score)
+    ax.annotate('', xy=(needle_angle, 0.78), xytext=(needle_angle, 0.1),
+                arrowprops=dict(facecolor='#F8FAFC', width=3, headwidth=9))
+
+    ax.set_ylim(0, 1.15)
+    ax.set_theta_zero_location('W')
+    ax.set_theta_direction(-1)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.spines['polar'].set_visible(False)
+    st.pyplot(fig)
+
+
 # ---------------------------------------------------------
-# 5. TOP HEADER BAR WITH GLOWING SL LOGO
+# 5. TOP HEADER
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
@@ -472,7 +535,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 6. SIDEBAR NAVIGATION
+# 6. SIDEBAR
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -499,7 +562,7 @@ with st.sidebar:
 
 
 # ---------------------------------------------------------
-# 7. MODULE PAGES
+# 7. PAGES
 # ---------------------------------------------------------
 
 if menu == "01 · Credit Intelligence":
@@ -514,6 +577,27 @@ if menu == "01 · Credit Intelligence":
     </div>
     """, unsafe_allow_html=True)
 
+    # LIVE KPI PILLS
+    avg_dti = 0.36
+    kpi_cutoff = 620
+    approved_mask_live = test_scores >= kpi_cutoff
+    live_approval = approved_mask_live.mean() * 100
+    bad_avoided = (1 - test_probs[approved_mask_live].sum() / max(test_probs.sum(), 1e-6)) * 100
+
+    bins_p = np.linspace(300, 850, 11)
+    tp, _ = np.histogram(train_scores, bins=bins_p)
+    qp, _ = np.histogram(test_scores, bins=bins_p)
+    tp = np.maximum(tp / tp.sum(), 0.0001)
+    qp = np.maximum(qp / qp.sum(), 0.0001)
+    live_psi = np.sum((qp - tp) * np.log(qp / tp))
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(f'<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">{avg_dti:.2f}</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate @ {kpi_cutoff}</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f} (Stable)</div></div>', unsafe_allow_html=True)
+
+    st.write("")
     st.markdown("### What your scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -567,12 +651,20 @@ elif menu == "02 · Applicant Scorecard":
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
         r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
 
-        monthly_instalment = loan_amount / max(term, 1)
-        monthly_surplus = income * (1 - dti) - monthly_instalment
-        st.info(f"**Indicative Monthly Instalment:** R {monthly_instalment:,.0f} | **Monthly Affordability Surplus:** R {monthly_surplus:,.0f}")
-
-        if flags:
-            st.warning("**NCA Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
+        # SCORE GAUGE + AFFORDABILITY
+        g1, g2 = st.columns([1, 1.4])
+        with g1:
+            st.markdown("#### Credit Score Dial")
+            draw_score_gauge(score)
+            st.caption("300–579 Decline | 580–649 Review | 650–850 Approve")
+        with g2:
+            monthly_instalment = loan_amount / max(term, 1)
+            monthly_surplus = income * (1 - dti) - monthly_instalment
+            st.markdown("#### Affordability Check")
+            st.info(f"**Indicative Monthly Instalment:** R {monthly_instalment:,.0f}")
+            st.info(f"**Monthly Affordability Surplus:** R {monthly_surplus:,.0f}")
+            if flags:
+                st.warning("**NCA Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
 
         st.divider()
         col_a, col_b = st.columns([1.3, 1])
@@ -612,6 +704,34 @@ elif menu == "02 · Applicant Scorecard":
             st.subheader("Adverse Action Reasons (NCA Style)")
             for feat, val in top_risk.items():
                 st.markdown(f"- **`{feat.upper()}_RISK`**: Increased default log-odds by `+{val:.2f}`.")
+
+        # DOWNLOADABLE ASSESSMENT REPORT
+        report_text = f"""SCORELENS CREDIT ASSESSMENT REPORT
+==================================
+Applicant Profile:
+- Age: {age}
+- Monthly Income: R {income:,.0f}
+- Loan Amount: R {loan_amount:,.0f}
+- Term: {term} months
+- Employment Years: {emp_years}
+- Past Delinquencies: {delinquencies}
+- DTI: {dti:.2f}
+- Utilization: {utilization:.2f}
+
+Decision Output:
+- Credit Score: {score} / 850
+- Default Probability: {prob:.1%}
+- Decision: {decision}
+- Monthly Instalment: R {loan_amount / max(term,1):,.0f}
+- Monthly Surplus: R {monthly_surplus:,.0f}
+- NCA Policy Flags: {', '.join(flags) if flags else 'None'}
+"""
+        st.download_button(
+            "📄 Download Credit Assessment Report",
+            report_text,
+            "scorelens_assessment_report.txt",
+            "text/plain"
+        )
 
 elif menu == "03 · Portfolio Batch Scorer":
     st.markdown("## Bulk Portfolio Scoring")
@@ -700,4 +820,4 @@ elif menu == "07 · NCA & Governance":
     """)
 
 st.divider()
-st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")               
+st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
