@@ -23,7 +23,22 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------
-# 2. MODEL TRAINING & QUANT DIAGNOSTICS (CACHED)
+# 2. SCORE-TO-RATING MAPPING (AAA to D)
+# ---------------------------------------------------------
+def map_score_to_rating(score):
+    if score >= 780: return "AAA", "Very Low", "0.0% – 0.5%"
+    elif score >= 740: return "AA", "Very Low", "0.5% – 1.5%"
+    elif score >= 700: return "A", "Low", "1.5% – 3.0%"
+    elif score >= 660: return "BBB", "Low-Medium", "3.0% – 6.0%"
+    elif score >= 620: return "BB", "Medium", "6.0% – 12.0%"
+    elif score >= 580: return "B", "Medium-High", "12.0% – 22.0%"
+    elif score >= 520: return "CCC", "High", "22.0% – 40.0%"
+    elif score >= 450: return "CC", "Very High", "40.0% – 65.0%"
+    else: return "D", "Default / Severe", "> 65.0%"
+
+
+# ---------------------------------------------------------
+# 3. MODEL TRAINING & QUANT DIAGNOSTICS (CACHED)
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -90,10 +105,8 @@ def train_scorecard():
                 iv_bin = (good / total_good - bad / total_bad) * woe
                 iv += iv_bin
                 woe_detail_rows.append({
-                    "Feature": col,
-                    "Bin": str(b),
-                    "Good": int(good),
-                    "Bad": int(bad),
+                    "Feature": col, "Bin": str(b),
+                    "Good": int(good), "Bad": int(bad),
                     "%Good": round(good / total_good * 100, 2),
                     "%Bad": round(bad / total_bad * 100, 2),
                     "WoE": round(woe, 4),
@@ -108,7 +121,6 @@ def train_scorecard():
         iv_summary[col] = abs(iv)
 
     woe_detail_df = pd.DataFrame(woe_detail_rows)
-
     X_train_woe = X_train_woe.fillna(0.0)
     X_test_woe = X_test_woe.fillna(0.0)
 
@@ -118,6 +130,17 @@ def train_scorecard():
     y_prob = lr.predict_proba(X_test_woe)[:, 1]
     auc = roc_auc_score(y_test, y_prob)
     gini = 2 * auc - 1
+
+    # Bootstrap 95% CI for AUC (200 resamples)
+    rng_boot = np.random.default_rng(123)
+    boot_aucs = []
+    y_test_arr = y_test.values
+    for _ in range(200):
+        idx_b = rng_boot.integers(0, len(y_test_arr), len(y_test_arr))
+        if len(np.unique(y_test_arr[idx_b])) < 2:
+            continue
+        boot_aucs.append(roc_auc_score(y_test_arr[idx_b], y_prob[idx_b]))
+    auc_ci_low, auc_ci_high = np.percentile(boot_aucs, [2.5, 97.5])
 
     # McFadden Pseudo-R2
     ll_model = -log_loss(y_test, y_prob, normalize=False)
@@ -141,11 +164,7 @@ def train_scorecard():
     # Decile Lift / Gain
     df_lift = pd.DataFrame({"y": y_test.values, "p": y_prob}).sort_values("p", ascending=False).reset_index(drop=True)
     df_lift["decile"] = pd.qcut(df_lift.index, q=10, labels=[10, 9, 8, 7, 6, 5, 4, 3, 2, 1]).astype(int)
-    lift_df = df_lift.groupby("decile").agg(
-        Count=("y", "count"),
-        Bad=("y", "sum"),
-        Avg_PD=("p", "mean")
-    ).sort_index(ascending=False)
+    lift_df = df_lift.groupby("decile").agg(Count=("y", "count"), Bad=("y", "sum"), Avg_PD=("p", "mean")).sort_index(ascending=False)
     lift_df["Bad_Rate (%)"] = (lift_df["Bad"] / lift_df["Count"] * 100).round(2)
     lift_df["Cum_Bad_Capture (%)"] = (lift_df["Bad"].cumsum() / max(lift_df["Bad"].sum(), 1) * 100).round(1)
     lift_df["Lift"] = (lift_df["Bad_Rate (%)"] / (y_test.mean() * 100)).round(2)
@@ -179,7 +198,7 @@ def train_scorecard():
         "95% CI High": np.round(ci_high, 4),
     })
 
-    # VIF on WoE matrix
+    # VIF
     vif_vals = []
     corr_inv = np.linalg.pinv(X_train_woe.corr().values)
     for i, col in enumerate(X_train_woe.columns):
@@ -201,7 +220,6 @@ def train_scorecard():
         test_probs.append(p)
         test_loans.append(X_test.loc[idx, "loan_amount"])
 
-    # Convert to NumPy arrays BEFORE indexing
     test_scores = np.array(test_scores)
     test_probs = np.array(test_probs)
     test_loans = np.array(test_loans)
@@ -216,7 +234,7 @@ def train_scorecard():
         Predicted_PD=("p", "mean"), Actual_Default=("y", "mean"), Count=("y", "count")
     ).reset_index(drop=True)
 
-    # Vintage MOB cumulative default curves by score band (simulated MOB 1-12)
+    # Vintage MOB cumulative default curves
     mob_rows = []
     rng = np.random.default_rng(7)
     for band_name in ["<580", "580-649", "650-719", "720+"]:
@@ -243,18 +261,20 @@ def train_scorecard():
     psi_feature_df = pd.DataFrame(psi_feature_rows)
 
     return (
-        lr, binning_rules, auc, gini, ks, brier, logloss, precision, recall, f1, cm,
-        pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe, iv_summary, woe_detail_df,
-        coef_table, vif_df, lift_df, train_scores, test_scores, test_probs,
-        test_loans, hazard_df, cal_summary, vintage_df, psi_feature_df, X_test, y_test.values
+        lr, binning_rules, auc, auc_ci_low, auc_ci_high, gini, ks, brier, logloss,
+        precision, recall, f1, cm, pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe,
+        iv_summary, woe_detail_df, coef_table, vif_df, lift_df, train_scores,
+        test_scores, test_probs, test_loans, hazard_df, cal_summary, vintage_df,
+        psi_feature_df, X_test, y_test.values
     )
 
 
 (
-    lr, binning_rules, auc, gini, ks, brier, logloss, precision, recall, f1, cm,
-    pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe, iv_summary, woe_detail_df,
-    coef_table, vif_df, lift_df, train_scores, test_scores, test_probs,
-    test_loans, hazard_df, cal_summary, vintage_df, psi_feature_df, X_test, y_test
+    lr, binning_rules, auc, auc_ci_low, auc_ci_high, gini, ks, brier, logloss,
+    precision, recall, f1, cm, pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe,
+    iv_summary, woe_detail_df, coef_table, vif_df, lift_df, train_scores,
+    test_scores, test_probs, test_loans, hazard_df, cal_summary, vintage_df,
+    psi_feature_df, X_test, y_test
 ) = train_scorecard()
 
 
@@ -281,14 +301,10 @@ def bond_monthly_repayment(loan_amount, annual_rate_pct, term_months):
 
 
 def risk_based_rate(score, base_prime=11.5, vitality_tier="None"):
-    if score >= 720:
-        margin = 0.25
-    elif score >= 650:
-        margin = 1.25
-    elif score >= 580:
-        margin = 2.75
-    else:
-        margin = 4.50
+    if score >= 720: margin = 0.25
+    elif score >= 650: margin = 1.25
+    elif score >= 580: margin = 2.75
+    else: margin = 4.50
     tier_discount = {"Blue": 0.50, "Gold": 0.35, "Silver": 0.20, "Bronze": 0.0, "None": 0.0}.get(vitality_tier, 0.0)
     effective_margin = max(0.0, margin - tier_discount)
     return base_prime + effective_margin, effective_margin, tier_discount
@@ -296,36 +312,24 @@ def risk_based_rate(score, base_prime=11.5, vitality_tier="None"):
 
 def policy_evaluate(d, score, total_dti, monthly_surplus, ltv):
     flags = []
-    if total_dti > 0.45:
-        flags.append("NCA Affordability: Total Debt-to-Income exceeds 45%")
-    if monthly_surplus < 0:
-        flags.append("Affordability: Negative monthly surplus after bond instalment")
-    if d["delinquencies"] >= 2:
-        flags.append("Repayment Conduct: 2 or more historical delinquencies")
-    if d["utilization"] > 0.85:
-        flags.append("Over-indebtedness: Revolving credit utilization >85%")
-    if ltv > 0.90:
-        flags.append("Mortgage LTV: Loan-to-Value exceeds 90% (larger deposit required)")
-    if d["emp_years"] == 0 and d["income"] < 10000:
-        flags.append("Income Stability: Unemployed or income below R10,000")
+    if total_dti > 0.45: flags.append("NCA Affordability: Total Debt-to-Income exceeds 45%")
+    if monthly_surplus < 0: flags.append("Affordability: Negative monthly surplus after bond instalment")
+    if d["delinquencies"] >= 2: flags.append("Repayment Conduct: 2 or more historical delinquencies")
+    if d["utilization"] > 0.85: flags.append("Over-indebtedness: Revolving credit utilization >85%")
+    if ltv > 0.90: flags.append("Mortgage LTV: Loan-to-Value exceeds 90% (larger deposit required)")
+    if d["emp_years"] == 0 and d["income"] < 10000: flags.append("Income Stability: Unemployed or income below R10,000")
 
-    if score >= 650 and not flags:
-        decision = "APPROVE"
-    elif score >= 580 and len(flags) <= 1:
-        decision = "MANUAL REVIEW"
-    else:
-        decision = "DECLINE"
+    if score >= 650 and not flags: decision = "APPROVE"
+    elif score >= 580 and len(flags) <= 1: decision = "MANUAL REVIEW"
+    else: decision = "DECLINE"
     return decision, flags
 
 
 def early_warning_sim(prob, utilization, dti):
     stressed_prob = min(0.99, prob * (1 + 0.35 * utilization + 0.25 * dti))
-    if stressed_prob < 0.15:
-        ews = "🟢 LOW (No immediate EWS trigger)"
-    elif stressed_prob < 0.35:
-        ews = "🟠 AMBER (Behavioural drift — monitor monthly)"
-    else:
-        ews = "🔴 RED (High 6-month delinquency risk — proactive intervention)"
+    if stressed_prob < 0.15: ews = "🟢 LOW (No immediate EWS trigger)"
+    elif stressed_prob < 0.35: ews = "🟠 AMBER (Behavioural drift — monitor monthly)"
+    else: ews = "🔴 RED (High 6-month delinquency risk — proactive intervention)"
     return stressed_prob, ews
 
 
@@ -350,7 +354,7 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 3. CSS + ANIMATED BACKGROUND + SPLASH
+# 4. CSS + ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -409,13 +413,14 @@ st.markdown("""
     .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-pill .k-val { font-size: 1.2rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
     .credit-card { background: rgba(28,37,65,0.92); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(6px); }
-    .credit-card:hover { transform: translateY(-3px); border-color: #10B981; }
+    .credit-card:hover { transform: translateY(-3px); border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); }
     .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
     .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
-    .cap-tile { background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(6px); }
-    .cap-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
-    .cap-val { font-size: 1.35rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
+    .cap-tile { background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(6px); transition: all 0.2s ease; }
+    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); transform: translateY(-2px); }
+    .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
+    .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
@@ -465,14 +470,14 @@ st.markdown("""
 <div class="splash-title">SCORELENS</div>
 <div class="splash-sub">QUANT MORTGAGE & SHARED VALUE ENGINE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-✓ Wald + Hosmer-Lemeshow &nbsp;·&nbsp; ✓ Monte Carlo VaR &nbsp;·&nbsp; ✓ Vintage MOB Curves
+✓ Bootstrap AUC CI &nbsp;·&nbsp; ✓ Hosmer-Lemeshow &nbsp;·&nbsp; ✓ Monte Carlo VaR
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 4. SIDEBAR
+# 5. SIDEBAR
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -492,6 +497,7 @@ with st.sidebar:
     st.divider()
     st.markdown("#### Model Performance")
     st.metric("Test ROC-AUC", f"{auc:.3f}")
+    st.metric("AUC 95% CI", f"[{auc_ci_low:.3f}, {auc_ci_high:.3f}]")
     st.metric("Gini Coefficient", f"{gini:.3f}")
     st.metric("KS Statistic", f"{ks:.3f}")
     st.metric("Brier Score", f"{brier:.3f}")
@@ -499,7 +505,7 @@ with st.sidebar:
     st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
 
 # ---------------------------------------------------------
-# 5. HEADER
+# 6. HEADER
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
@@ -521,7 +527,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 6. PAGES
+# 7. PAGES
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
     st.markdown("""
@@ -552,7 +558,80 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
+    # MODEL VALIDATION SUMMARY PILL STRIP
     st.write("")
+    st.markdown("### Model Validation Summary")
+    v1, v2, v3, v4, v5, v6, v7 = st.columns(7)
+    v1.metric("ROC-AUC", f"{auc:.3f}", delta=f"CI [{auc_ci_low:.2f}, {auc_ci_high:.2f}]")
+    v2.metric("Gini", f"{gini:.3f}")
+    v3.metric("KS", f"{ks:.3f}")
+    v4.metric("Brier", f"{brier:.3f}")
+    v5.metric("McFadden R²", f"{pseudo_r2:.3f}")
+    v6.metric("PSI", f"{live_psi:.3f}")
+    v7.metric("H-L p-val", f"{hl_pval:.3f}")
+
+    # ONE-CLICK DOWNLOAD FULL VALIDATION PACK
+    val_pack = f"""SCORELENS MODEL VALIDATION PACK
+================================
+ROC-AUC: {auc:.4f} (95% Bootstrap CI: {auc_ci_low:.4f} – {auc_ci_high:.4f})
+Gini: {gini:.4f}
+KS Statistic: {ks:.4f}
+Brier Score: {brier:.4f}
+Log-Loss: {logloss:.4f}
+McFadden Pseudo-R2: {pseudo_r2:.4f}
+Hosmer-Lemeshow p-value: {hl_pval:.4f}
+Portfolio PSI: {live_psi:.4f}
+Approval Rate @ 620: {live_approval:.1f}%
+Bad Debt Avoided: {bad_avoided:.1f}%
+
+MATHEMATICAL CORE
+- WoE_i = ln(%Good_i / %Bad_i)
+- PD = 1 / (1 + exp(-(beta_0 + sum(beta_j * WoE_j))))
+- Score = 600 - 50 * ln(PD / (1 - PD))  [300–850 scale]
+- PMT = P * r*(1+r)^n / ((1+r)^n - 1)
+- EL = PD * LGD * EAD
+- RAROC = Net Expected Profit / Capital Held
+
+LIMITATIONS & COMPLIANCE
+- Synthetic SA mortgage/retail data (real bureau data protected under NCA/POPIA)
+- Illustrative score scaling and pricing margins
+"""
+    st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
+
+    # WHY LOGISTIC WOE INSTEAD OF XGBOOST?
+    st.divider()
+    st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
+    w1, w2 = st.columns(2)
+    with w1:
+        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
+    with w2:
+        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
+
+    # SCORE-TO-RATING MATRIX
+    st.divider()
+    st.markdown("### Internal Score-to-Rating Scale (AAA to D)")
+    rating_df = pd.DataFrame([
+        {"Rating": "AAA / AA", "Score Band": "740 – 850", "Risk Tier": "Very Low", "Indicative PD": "0.0% – 1.5%"},
+        {"Rating": "A / BBB", "Score Band": "660 – 739", "Risk Tier": "Low – Medium", "Indicative PD": "1.5% – 6.0%"},
+        {"Rating": "BB / B", "Score Band": "580 – 659", "Risk Tier": "Medium", "Indicative PD": "6.0% – 22.0%"},
+        {"Rating": "CCC / CC", "Score Band": "450 – 579", "Risk Tier": "High", "Indicative PD": "22.0% – 65.0%"},
+        {"Rating": "D", "Score Band": "300 – 449", "Risk Tier": "Default / Severe", "Indicative PD": "> 65.0%"},
+    ])
+    st.dataframe(rating_df, use_container_width=True, hide_index=True)
+
+    # MACRO STRESS TEST — SA INTEREST RATE SHOCK
+    st.divider()
+    st.markdown("### Macro Stress Test — SA Interest Rate Shock")
+    rate_shock_bps = st.slider("SA Repo / Prime Rate Shock (bps)", 0, 400, 100, 25)
+    pd_uplift_pct = (rate_shock_bps / 100.0) * 8.0
+    stressed_portfolio_pd = test_probs.mean() * (1 + pd_uplift_pct / 100.0)
+    s1, s2, s3 = st.columns(3)
+    s1.metric("Base Portfolio PD", f"{test_probs.mean():.1%}")
+    s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
+    s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
+
+    # WHAT YOUR SCORECARD ISN'T TELLING YOU
+    st.divider()
     st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -562,6 +641,7 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     with c3:
         st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
+    # EXPANDED CORE CAPABILITIES (2 ROWS x 4 TILES)
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
@@ -570,6 +650,16 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
     f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
 
+    st.write("")
+    g1, g2, g3, g4 = st.columns(4)
+    g1.markdown(f'<div class="cap-tile"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
+    g2.markdown('<div class="cap-tile"><div class="cap-label">Fairness</div><div class="cap-val">DIR ≥ 0.80</div></div>', unsafe_allow_html=True)
+    g3.markdown('<div class="cap-tile"><div class="cap-label">Stress</div><div class="cap-val">1,000-draw Monte Carlo VaR</div></div>', unsafe_allow_html=True)
+    g4.markdown('<div class="cap-tile"><div class="cap-label">Macro</div><div class="cap-val">+1% SARB Rate → +8% PD</div></div>', unsafe_allow_html=True)
+
+# =========================================================
+# 02 · MORTGAGE & SHARED VALUE SCORECARD
+# =========================================================
 elif menu == "02 · Mortgage & Shared Value Scorecard":
     st.markdown("## Mortgage Affordability, Vitality-Style Pricing & Behavioural Nudge")
     with st.form("credit_form"):
@@ -603,6 +693,7 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
         rec_rate, risk_margin, tier_disc = risk_based_rate(score, base_prime, vitality)
         priced_instalment = bond_monthly_repayment(loan_amount, rec_rate, term_months)
         total_interest = priced_instalment * term_months - loan_amount
+        rating_letter, rating_tier, rating_pd = map_score_to_rating(score)
 
         existing_debt = income * dti
         monthly_surplus = income - existing_debt - priced_instalment
@@ -621,7 +712,7 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
         st.divider()
         r1, r2, r3, r4 = st.columns(4)
         r1.metric("Credit Score", f"{score} / 850")
-        r2.metric("Default Probability", f"{prob:.1%}")
+        r2.metric("Internal Rating", f"{rating_letter} ({rating_pd})")
         r3.metric("Recommended Rate", f"{rec_rate:.2f}%", delta=f"-{tier_disc:.2f}% Vitality")
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
         r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
@@ -701,7 +792,7 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
 
         report_text = f"""SCORELENS QUANT SHARED VALUE MORTGAGE REPORT
 ============================================
-Score: {score}/850 | PD: {prob:.1%} | Decision: {decision}
+Score: {score}/850 | Internal Rating: {rating_letter} | PD: {prob:.1%} | Decision: {decision}
 Vitality Tier: {vitality} | Recommended Rate: {rec_rate:.2f}% (Prime {base_prime:.2f}%, Margin {risk_margin:.2f}%)
 Priced Instalment: R {priced_instalment:,.0f} | Monthly Surplus: R {monthly_surplus:,.0f}
 Total DTI: {total_dti:.1%} | LTV: {ltv:.1%} | Deposit Needed: R {recommended_deposit:,.0f}
@@ -712,7 +803,7 @@ Flags: {', '.join(flags) if flags else 'None'}
         st.download_button("📄 Download Shared Value Quant Report", report_text, "scorelens_quant_shared_value_report.txt", "text/plain")
 
 # =========================================================
-# 03 · PORTFOLIO BATCH SCORER (UPGRADED)
+# 03 · PORTFOLIO BATCH SCORER
 # =========================================================
 elif menu == "03 · Portfolio Batch Scorer":
     st.markdown("## Bulk Portfolio Scoring & Concentration Risk Pack")
@@ -787,7 +878,7 @@ elif menu == "03 · Portfolio Batch Scorer":
             st.error("CSV missing required columns.")
 
 # =========================================================
-# 04 · WOE, IV & QUANT DIAGNOSTICS (UPGRADED)
+# 04 · WOE, IV & QUANT DIAGNOSTICS
 # =========================================================
 elif menu == "04 · WoE, IV & Quant Diagnostics":
     st.markdown("## WoE, IV & Quantitative Model Diagnostics")
@@ -806,7 +897,7 @@ elif menu == "04 · WoE, IV & Quant Diagnostics":
     iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
     st.dataframe(iv_df, use_container_width=True, hide_index=True)
 
-    st.subheader("2. WoE Binning Detail Table (Good/Bad counts, %Good, %Bad, WoE, IV)")
+    st.subheader("2. WoE Binning Detail Table")
     st.dataframe(woe_detail_df, use_container_width=True, hide_index=True)
 
     st.subheader("3. Logistic Regression Wald Inference & Multicollinearity (VIF)")
@@ -874,7 +965,7 @@ elif menu == "04 · WoE, IV & Quant Diagnostics":
         st.dataframe(lift_df.reset_index(), use_container_width=True, hide_index=True)
 
 # =========================================================
-# 05 · CUTOFF, PROFIT & STRESS TEST (UPGRADED)
+# 05 · CUTOFF, PROFIT & STRESS TEST
 # =========================================================
 elif menu == "05 · Cutoff, Profit & Stress Test":
     st.markdown("## Cutoff Optimisation, Profit Curves, Stress Scenarios & Monte Carlo VaR")
@@ -998,7 +1089,7 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
         st.pyplot(fig_mc)
 
 # =========================================================
-# 06 · PSI, EWS & HAZARD MONITOR (UPGRADED)
+# 06 · PSI, EWS & HAZARD MONITOR
 # =========================================================
 elif menu == "06 · PSI, EWS & Hazard Monitor":
     st.markdown("## PSI Stability, Feature Drift, Vintage MOB & Early Warning Action Log")
@@ -1046,7 +1137,7 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
     st.dataframe(pd.DataFrame(ews_rows), use_container_width=True, hide_index=True)
 
 # =========================================================
-# 07 · FAIRNESS, MATH MODEL CARD & API (UPGRADED)
+# 07 · FAIRNESS, MATH MODEL CARD & API
 # =========================================================
 elif menu == "07 · Fairness, Math Model Card & API":
     st.markdown("## Fairness, Model Risk Management (MRM), Math Card & Live API Sandbox")
@@ -1134,7 +1225,4 @@ elif menu == "07 · Fairness, Math Model Card & API":
 
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
-
-
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-# Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
