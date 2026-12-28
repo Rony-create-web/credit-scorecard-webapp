@@ -20,5 +20,6 @@ Python, scikit-learn, Streamlit, Pandas, NumPy, Matplotlib
 - **Explainability**: Linear SHAP equivalent (`coef × (x − mean)`) displayed per applicant
 
 ## Limitations
-- Uses synthetic data for demonstration; not trained on real South African credit bureau data
-- Score scaling parameters are illustrative
+- Uses synthetic data generated to mirror South African retail credit profiles (income levels, DTI ratios, delinquency patterns)
+- Real SA credit bureau data is protected under NCA and POPIA and cannot be publicly distributed
+- Score scaling parameters are illustrative; production scorecards require calibration on actual bureau data
