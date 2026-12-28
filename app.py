@@ -354,7 +354,7 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 4. CSS + ANIMATED BACKGROUND + SPLASH
+# 4. CSS + ANIMATED BACKGROUND + SPLASH (IMPROVED CONTRAST)
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -364,24 +364,27 @@ st.markdown("""
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
-        background: radial-gradient(circle at 50% 35%, #11274a 0%, #0B132B 55%, #060B18 100%);
+        background:
+            radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.16) 0%, transparent 40%),
+            radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.14) 0%, transparent 45%),
+            linear-gradient(160deg, #0E2242 0%, #0B132B 50%, #060B18 100%);
     }
     .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
     .radar-ring {
         position: absolute; top: 50%; left: 50%;
         width: 620px; height: 620px; margin: -310px 0 0 -310px;
-        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.28);
+        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.32);
         animation: spinSlow 30s linear infinite;
     }
-    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.20); animation-direction: reverse; animation-duration: 50s; }
-    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.14); animation-duration: 75s; }
+    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.24); animation-direction: reverse; animation-duration: 50s; }
+    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.18); animation-duration: 75s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.95; }
+    .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
     .wave-a { animation: waveDrift 12s ease-in-out infinite alternate; }
     .wave-b { animation: waveDrift 18s ease-in-out infinite alternate-reverse; }
     .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
     @keyframes waveDrift { 0% { transform: translateX(-40px); } 100% { transform: translateX(40px); } }
-    @keyframes candlePulse { 0% { opacity: 0.55; } 100% { opacity: 1.0; } }
+    @keyframes candlePulse { 0% { opacity: 0.60; } 100% { opacity: 1.0; } }
     .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 12px #10B981; bottom: -20px; animation: floatUp 14s linear infinite; }
     .p1 { left: 10%; animation-delay: 0s; }
     .p2 { left: 26%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 12px #38BDF8; }
@@ -406,18 +409,18 @@ st.markdown("""
     .brand-name { font-size: 1.65rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
     .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
     .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.35); padding: 6px 14px; border-radius: 20px; }
-    .hero-box { background: linear-gradient(135deg, rgba(22,37,68,0.92) 0%, rgba(17,28,51,0.92) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(8px); }
+    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.94) 0%, rgba(11,19,43,0.96) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
-    .kpi-pill { background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 10px; padding: 0.65rem 0.9rem; backdrop-filter: blur(6px); height: 100%; box-sizing: border-box; }
+    .kpi-pill { background: rgba(13, 22, 42, 0.92); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 10px; padding: 0.65rem 0.9rem; backdrop-filter: blur(8px); height: 100%; box-sizing: border-box; }
     .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-pill .k-val { font-size: 1.2rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
-    .credit-card { background: rgba(28,37,65,0.92); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(6px); }
+    .credit-card { background: rgba(20,31,58,0.94); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(8px); }
     .credit-card:hover { transform: translateY(-3px); border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); }
     .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
     .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
-    .cap-tile { background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(6px); transition: all 0.2s ease; }
+    .cap-tile { background: rgba(13,22,42,0.92); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(8px); transition: all 0.2s ease; }
     .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); transform: translateY(-2px); }
     .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
     .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
@@ -436,20 +439,20 @@ st.markdown("""
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
 <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
 <defs>
-<linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10B981" stop-opacity="0.45"/><stop offset="50%" stop-color="#38BDF8" stop-opacity="0.35"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/></linearGradient>
-<linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0D9488" stop-opacity="0.30"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.25"/></linearGradient>
+<linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10B981" stop-opacity="0.50"/><stop offset="50%" stop-color="#38BDF8" stop-opacity="0.40"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.50"/></linearGradient>
+<linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0D9488" stop-opacity="0.36"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.30"/></linearGradient>
 </defs>
-<g class="wave-a"><path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/><path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.65"/></g>
-<g class="wave-b"><path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/><path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.45"/></g>
+<g class="wave-a"><path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/><path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.75"/></g>
+<g class="wave-b"><path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/><path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.55"/></g>
 <g class="candle-group">
-<line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.55"/><rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.40"/>
-<line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.55"/><rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.40"/>
-<line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/><rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.40"/>
-<line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.55"/><rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.40"/>
-<line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/><rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.40"/>
-<line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.55"/><rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.40"/>
+<line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.45"/>
+<line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.60"/><rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.45"/>
+<line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.45"/>
+<line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.60"/><rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.45"/>
+<line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.45"/>
+<line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.60"/><rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.45"/>
 </g>
-<circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.35"/>
+<circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.40"/>
 </svg>
 <div class="particle p1"></div><div class="particle p2"></div><div class="particle p3"></div>
 <div class="particle p4"></div><div class="particle p5"></div><div class="particle p6"></div>
@@ -552,14 +555,26 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     qp = np.maximum(qp / qp.sum(), 0.0001)
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
+    # 1. TOP KPI ROW
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
-    # MODEL VALIDATION SUMMARY PILL STRIP
+    # 2. SECOND: "WHAT YOUR BOND SCORECARD ISN'T TELLING YOU"
     st.write("")
+    st.markdown("### What your bond scorecard isn’t telling you")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
+    with c2:
+        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
+    with c3:
+        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
+
+    # 3. MODEL VALIDATION SUMMARY
+    st.divider()
     st.markdown("### Model Validation Summary")
     v1, v2, v3, v4, v5, v6, v7 = st.columns(7)
     v1.metric("ROC-AUC", f"{auc:.3f}", delta=f"CI [{auc_ci_low:.2f}, {auc_ci_high:.2f}]")
@@ -570,7 +585,7 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     v6.metric("PSI", f"{live_psi:.3f}")
     v7.metric("H-L p-val", f"{hl_pval:.3f}")
 
-    # ONE-CLICK DOWNLOAD FULL VALIDATION PACK
+    # 4. DOWNLOAD FULL VALIDATION PACK
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
 ROC-AUC: {auc:.4f} (95% Bootstrap CI: {auc_ci_low:.4f} – {auc_ci_high:.4f})
@@ -598,16 +613,7 @@ LIMITATIONS & COMPLIANCE
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
 
-    # WHY LOGISTIC WOE INSTEAD OF XGBOOST?
-    st.divider()
-    st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
-    w1, w2 = st.columns(2)
-    with w1:
-        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
-    with w2:
-        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
-
-    # SCORE-TO-RATING MATRIX
+    # 5. SCORE-TO-RATING MATRIX
     st.divider()
     st.markdown("### Internal Score-to-Rating Scale (AAA to D)")
     rating_df = pd.DataFrame([
@@ -619,7 +625,7 @@ LIMITATIONS & COMPLIANCE
     ])
     st.dataframe(rating_df, use_container_width=True, hide_index=True)
 
-    # MACRO STRESS TEST — SA INTEREST RATE SHOCK
+    # 6. MACRO STRESS TEST
     st.divider()
     st.markdown("### Macro Stress Test — SA Interest Rate Shock")
     rate_shock_bps = st.slider("SA Repo / Prime Rate Shock (bps)", 0, 400, 100, 25)
@@ -630,18 +636,7 @@ LIMITATIONS & COMPLIANCE
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
-    # WHAT YOUR SCORECARD ISN'T TELLING YOU
-    st.divider()
-    st.markdown("### What your bond scorecard isn’t telling you")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
-    with c2:
-        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
-    with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
-
-    # EXPANDED CORE CAPABILITIES (2 ROWS x 4 TILES)
+    # 7. CORE CAPABILITIES
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
@@ -652,7 +647,7 @@ LIMITATIONS & COMPLIANCE
 
     st.write("")
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown(f'<div class="cap-tile"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
+    g1.markdown('<div class="cap-tile"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
     g2.markdown('<div class="cap-tile"><div class="cap-label">Fairness</div><div class="cap-val">DIR ≥ 0.80</div></div>', unsafe_allow_html=True)
     g3.markdown('<div class="cap-tile"><div class="cap-label">Stress</div><div class="cap-val">1,000-draw Monte Carlo VaR</div></div>', unsafe_allow_html=True)
     g4.markdown('<div class="cap-tile"><div class="cap-label">Macro</div><div class="cap-val">+1% SARB Rate → +8% PD</div></div>', unsafe_allow_html=True)
@@ -1141,6 +1136,13 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
 # =========================================================
 elif menu == "07 · Fairness, Math Model Card & API":
     st.markdown("## Fairness, Model Risk Management (MRM), Math Card & Live API Sandbox")
+
+    st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
+    w1, w2 = st.columns(2)
+    with w1:
+        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
+    with w2:
+        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
 
     cutoff_ref = 620
     df_fair = X_test.copy()
