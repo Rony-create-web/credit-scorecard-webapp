@@ -7,7 +7,7 @@ from sklearn.metrics import roc_auc_score
 import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------
-# 1. PAGE CONFIG & CREDIT-APPROPRIATE THEME
+# 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="ScoreLens | Credit Risk Intelligence",
@@ -16,7 +16,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom Credit-Finance CSS (Deep Navy + Emerald Teal + Crimson)
+# ---------------------------------------------------------
+# 2. CSS: ANIMATED SPLASH INTRO + UPGRADED LAYOUT
+# ---------------------------------------------------------
 st.markdown("""
 <style>
     /* Main Background */
@@ -25,7 +27,7 @@ st.markdown("""
         color: #E2E8F0;
     }
 
-    /* Sidebar Styling */
+    /* Sidebar */
     section[data-testid="stSidebar"] {
         background-color: #111C33;
         border-right: 1px solid #1E3A5F;
@@ -36,65 +38,194 @@ st.markdown("""
         color: #10B981;
     }
 
-    /* Top Header Bar */
+    /* FULLSCREEN SPLASH OVERLAY */
+    .splash-overlay {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100vw; height: 100vh;
+        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
+        z-index: 999999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
+        pointer-events: none;
+    }
+    .splash-logo-ring {
+        animation: pulseGlow 1.8s infinite ease-in-out;
+        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
+    }
+    .splash-title {
+        font-size: 2.6rem;
+        font-weight: 900;
+        letter-spacing: 6px;
+        color: #F8FAFC;
+        margin-top: 18px;
+        animation: slideUp 0.8s ease-out forwards;
+    }
+    .splash-sub {
+        font-size: 0.95rem;
+        letter-spacing: 3px;
+        color: #10B981;
+        font-weight: 700;
+        margin-top: 6px;
+        animation: slideUp 1s ease-out forwards;
+    }
+    .splash-bar {
+        width: 180px;
+        height: 4px;
+        background: #1E3A5F;
+        border-radius: 4px;
+        margin-top: 24px;
+        overflow: hidden;
+    }
+    .splash-bar-fill {
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, #10B981, #38BDF8);
+        transform-origin: left;
+        animation: loadBar 2.1s linear forwards;
+    }
+
+    @keyframes splashFadeOut {
+        0%   { opacity: 1; visibility: visible; }
+        100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes pulseGlow {
+        0%, 100% { transform: scale(1); }
+        50%      { transform: scale(1.08); }
+    }
+    @keyframes slideUp {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes loadBar {
+        from { transform: scaleX(0); }
+        to   { transform: scaleX(1); }
+    }
+
+    /* TOP HEADER BAR */
     .top-brand {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: #111C33;
-        border-bottom: 2px solid #10B981;
-        padding: 0.8rem 1.5rem;
-        border-radius: 0 0 12px 12px;
-        margin-bottom: 1.5rem;
+        background: linear-gradient(90deg, #111C33 0%, #162544 100%);
+        border: 1px solid #1E3A5F;
+        border-bottom: 3px solid #10B981;
+        padding: 1rem 1.6rem;
+        border-radius: 14px;
+        margin-bottom: 1.6rem;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
     }
     .brand-left {
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 16px;
     }
     .brand-name {
-        font-size: 1.4rem;
+        font-size: 1.65rem;
         font-weight: 900;
-        letter-spacing: 2.5px;
+        letter-spacing: 3px;
         color: #F8FAFC;
-        line-height: 1.1;
+        line-height: 1.05;
     }
     .brand-sub {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         color: #10B981;
-        letter-spacing: 1.3px;
-        font-weight: 700;
-        margin-top: 2px;
+        letter-spacing: 1.8px;
+        font-weight: 800;
+        margin-top: 4px;
     }
     .brand-right {
-        font-size: 0.85rem;
+        font-size: 0.88rem;
         color: #94A3B8;
-        font-weight: 500;
+        font-weight: 600;
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        padding: 6px 14px;
+        border-radius: 20px;
     }
 
-    /* Metric Cards */
+    /* HERO SECTION */
+    .hero-box {
+        background: linear-gradient(135deg, #162544 0%, #111C33 100%);
+        border: 1px solid #2B4268;
+        border-left: 5px solid #10B981;
+        border-radius: 14px;
+        padding: 1.8rem 2rem;
+        margin-bottom: 1.6rem;
+    }
+    .hero-title {
+        font-size: 2.1rem;
+        font-weight: 900;
+        color: #F8FAFC;
+        margin: 0 0 0.5rem 0;
+    }
+    .hero-text {
+        font-size: 1.05rem;
+        color: #CBD5E1;
+        max-width: 850px;
+        line-height: 1.6;
+    }
+
+    /* FEATURE CARDS */
     .credit-card {
         background: #1C2541;
-        border: 1px solid #3A506B;
+        border: 1px solid #334E73;
+        border-top: 3px solid #10B981;
         border-radius: 12px;
-        padding: 1rem 1.2rem;
+        padding: 1.2rem 1.3rem;
         margin-bottom: 1rem;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+        transition: transform 0.2s ease;
+    }
+    .credit-card:hover {
+        transform: translateY(-3px);
+        border-color: #10B981;
     }
     .credit-card .label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: #38BDF8;
+        font-weight: 700;
+    }
+    .credit-card .value {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 0.3rem;
+    }
+    .credit-card p {
+        color: #94A3B8;
+        margin-top: 0.5rem;
+        font-size: 0.92rem;
+    }
+
+    /* CAPABILITY TILES */
+    .cap-tile {
+        background: #111C33;
+        border: 1px solid #263B5E;
+        border-radius: 12px;
+        padding: 1.1rem;
+        text-align: center;
+    }
+    .cap-label {
         font-size: 0.78rem;
         text-transform: uppercase;
-        letter-spacing: 1px;
+        letter-spacing: 1.1px;
         color: #94A3B8;
         font-weight: 600;
     }
-    .credit-card .value {
-        font-size: 1.8rem;
+    .cap-val {
+        font-size: 1.35rem;
         font-weight: 800;
-        color: #F8FAFC;
-        margin-top: 0.2rem;
+        color: #10B981;
+        margin-top: 0.3rem;
     }
 
-    /* Status Badges */
+    /* BADGES */
     .badge-approve {
         background: rgba(16, 185, 129, 0.18);
         color: #10B981;
@@ -123,7 +254,7 @@ st.markdown("""
         display: inline-block;
     }
 
-    /* Sidebar Menu Radio Styling */
+    /* Sidebar Menu */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: #1C2541;
         border: 1px solid #2D3E5E;
@@ -142,7 +273,32 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 2. MODEL TRAINING & SCORECARD ENGINE (CACHED)
+# 3. SPLASH SCREEN POP-UP (SHOWS ON OPEN, SLIDES AWAY)
+# ---------------------------------------------------------
+st.markdown("""
+<div class="splash-overlay">
+    <div class="splash-logo-ring">
+        <svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lensGradSplash" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#0D9488"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGradSplash)" stroke-width="3"/>
+          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+        </svg>
+    </div>
+    <div class="splash-title">SCORELENS</div>
+    <div class="splash-sub">CREDIT RISK INTELLIGENCE</div>
+    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+</div>
+""", unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# 4. MODEL TRAINING & SCORECARD ENGINE
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -289,12 +445,12 @@ def policy_evaluate(d, score):
 
 
 # ---------------------------------------------------------
-# 3. TOP CORNER BRAND BAR WITH NEW 64x64 SL LENS SVG LOGO
+# 5. TOP HEADER BAR WITH GLOWING SL LOGO
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
     <div class="brand-left">
-        <svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#10B981"/>
@@ -316,7 +472,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 4. SIDEBAR NAVIGATION MENU
+# 6. SIDEBAR NAVIGATION
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -343,37 +499,38 @@ with st.sidebar:
 
 
 # ---------------------------------------------------------
-# 5. MODULE PAGES
+# 7. MODULE PAGES
 # ---------------------------------------------------------
 
-# --- 01: CREDIT INTELLIGENCE (Landing Overview) ---
 if menu == "01 · Credit Intelligence":
-    st.markdown("## South African Credit Intelligence")
-    st.markdown(
-        "ScoreLens helps lenders understand how every applicant is scored—and **why**—"
-        "before approving, reviewing, or declining credit. Every decision is transparent, "
-        "auditable, and aligned with NCA affordability principles."
-    )
+    st.markdown("""
+    <div class="hero-box">
+        <div class="hero-title">South African Credit Intelligence</div>
+        <div class="hero-text">
+            ScoreLens helps lenders understand how every applicant is scored—and <b>why</b>—before approving,
+            reviewing, or declining credit. Every decision is transparent, auditable, and aligned with
+            NCA affordability principles.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    st.divider()
     st.markdown("### What your scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Question 1</div><div class="value" style="font-size:1.1rem;">Is high income hiding over-indebtedness?</div><p style="color:#94A3B8;margin-top:0.5rem;">A high earner with 65% DTI can default faster than a moderate earner with 25% DTI.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 1</div><div class="value">Is high income hiding over-indebtedness?</div><p>A high earner with 65% DTI can default faster than a moderate earner with 25% DTI.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Question 2</div><div class="value" style="font-size:1.1rem;">Which factors actually move the score?</div><p style="color:#94A3B8;margin-top:0.5rem;">SHAP-equivalent driver charts show exact log-odds impact per feature.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 2</div><div class="value">Which factors actually move the score?</div><p>SHAP-equivalent driver charts show exact log-odds impact per feature.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Question 3</div><div class="value" style="font-size:1.1rem;">Did the last cutoff change work?</div><p style="color:#94A3B8;margin-top:0.5rem;">Simulate approval rates and bad debt avoided before rolling out policy.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 3</div><div class="value">Did the last cutoff change work?</div><p>Simulate approval rates and bad debt avoided before rolling out policy.</p></div>', unsafe_allow_html=True)
 
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.metric("Explainability", "Linear SHAP")
-    f2.metric("Compliance", "NCA / POPIA")
-    f3.metric("Score Scale", "300 – 850")
-    f4.metric("Monitoring", "PSI Ready")
+    f1.markdown('<div class="cap-tile"><div class="cap-label">Explainability</div><div class="cap-val">Linear SHAP</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile"><div class="cap-label">Score Scale</div><div class="cap-val">300 – 850</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile"><div class="cap-label">Monitoring</div><div class="cap-val">PSI Ready</div></div>', unsafe_allow_html=True)
 
-# --- 02: APPLICANT SCORECARD ---
 elif menu == "02 · Applicant Scorecard":
     st.markdown("## Applicant Credit Assessment")
     with st.form("credit_form"):
@@ -456,7 +613,6 @@ elif menu == "02 · Applicant Scorecard":
             for feat, val in top_risk.items():
                 st.markdown(f"- **`{feat.upper()}_RISK`**: Increased default log-odds by `+{val:.2f}`.")
 
-# --- 03: PORTFOLIO BATCH SCORER ---
 elif menu == "03 · Portfolio Batch Scorer":
     st.markdown("## Bulk Portfolio Scoring")
     st.caption("Required columns: age, income, loan_amount, term, emp_years, delinquencies, dti, utilization")
@@ -489,7 +645,6 @@ elif menu == "03 · Portfolio Batch Scorer":
         else:
             st.error("CSV missing required columns.")
 
-# --- 04: WOE & IV MATRIX ---
 elif menu == "04 · WoE & IV Matrix":
     st.markdown("## Weight of Evidence & Information Value Matrix")
     iv_df = pd.DataFrame({
@@ -505,7 +660,6 @@ elif menu == "04 · WoE & IV Matrix":
     iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
     st.dataframe(iv_df, use_container_width=True, hide_index=True)
 
-# --- 05: CUTOFF SIMULATOR ---
 elif menu == "05 · Cutoff Simulator":
     st.markdown("## Approval Cutoff & Portfolio Simulator")
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
@@ -523,7 +677,6 @@ elif menu == "05 · Cutoff Simulator":
     ax3.tick_params(colors="#E2E8F0")
     st.pyplot(fig3)
 
-# --- 06: PSI MONITOR ---
 elif menu == "06 · PSI Stability Monitor":
     st.markdown("## Population Stability Index (PSI)")
     bins = np.linspace(300, 850, 11)
@@ -535,17 +688,4 @@ elif menu == "06 · PSI Stability Monitor":
     status = "🟢 STABLE" if psi < 0.1 else ("🟠 MONITOR" if psi < 0.25 else "🔴 ALERT")
     st.metric("PSI Value", f"{psi:.4f}")
     st.subheader(status)
-    st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
-
-# --- 07: NCA & GOVERNANCE ---
-elif menu == "07 · NCA & Governance":
-    st.markdown("## NCA, POPIA & Governance")
-    st.markdown("""
-    - **Affordability Overrides**: DTI > 45% or 2+ delinquencies trigger mandatory policy flags.
-    - **Explainability**: Every score provides SHAP-equivalent factor breakdown and adverse action reason codes.
-    - **Privacy (POPIA)**: This demo uses synthetic SA-style data; production deployments must enforce access control and data minimization.
-    - **Monitoring**: PSI tracks score distribution drift across batches.
-    """)
-
-st.divider()
-st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
+    st.caption("PSI < 0.10 Stable | 
