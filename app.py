@@ -149,6 +149,13 @@ if submitted:
     explainer = shap.LinearExplainer(lr, background_woe)
     shap_values = explainer.shap_values(input_woe)
 
+       exp = shap.Explanation(
+        values=shap_values[0],
+        base_values=explainer.expected_value,
+        data=input_woe.iloc[0].values,
+        feature_names=input_woe.columns.tolist()
+    )
+
     fig, ax = plt.subplots(figsize=(8, 4))
     shap.plots.bar(shap_values[0], show=False)
     st.pyplot(fig)
