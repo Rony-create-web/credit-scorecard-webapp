@@ -145,13 +145,16 @@ if submitted:
     risk = "Low" if prob < 0.2 else ("Medium" if prob < 0.5 else "High")
     c3.metric("Risk Level", risk)
 
-    st.subheader("Why this score? (Factor Breakdown)")
-    explainer = shap.LinearExplainer(lr, background_woe)
-    shap_values = explainer.shap_values(input_woe)
+        st.subheader("Why this score? (Factor Breakdown)")
+    # Exact linear SHAP values: coef * (x - mean)
+    coefs = lr.coef_[0]
+    x_val = input_woe.iloc[0].values
+    x_mean = background_woe.mean().values
+    shap_vals = coefs * (x_val - x_mean)
 
-    contrib = pd.Series(shap_values[0], index=input_woe.columns).sort_values()
+    contrib = pd.Series(shap_vals, index=input_woe.columns).sort_values()
     fig, ax = plt.subplots(figsize=(8, 4))
-    colors = ["#d62728" if v < 0 else "#2ca02c" for v in contrib.values]
+    colors = ["#d62728" if v > 0 else "#2ca02c" for v in contrib.values]
     ax.barh(contrib.index, contrib.values, color=colors)
     ax.axvline(0, color="black", linewidth=0.8)
     ax.set_xlabel("Contribution to Default Log-Odds (Red = Higher Risk, Green = Lower Risk)")
