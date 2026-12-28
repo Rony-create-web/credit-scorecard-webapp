@@ -187,27 +187,99 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 3. REAL PICTURE BACKGROUNDS (CREDIT / RISK THEME) + SPLASH
+# 3. ON-GOING ANIMATED CREDIT/RISK BACKGROUND + SPLASH
 # ---------------------------------------------------------
 BG_CSS = """
 <style>
-    .stApp { background: transparent !important; color: #E2E8F0; }
+    .stApp { background: #081226 !important; color: #E2E8F0; }
 
-    /* Fixed real-image background layer with dark navy overlay for readability */
-    #page-bg {
+    /* Animated Credit Risk Picture Layer */
+    #credit-anim-bg {
         position: fixed;
         inset: 0;
         z-index: -2;
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        background-blend-mode: multiply;
-        background-color: #0B132B;
-        opacity: 0.45;
-        transition: background-image 0.6s ease;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 30%, #102444 0%, #09162E 55%, #060E1F 100%);
     }
 
-    /* SPLASH OVERLAY (LOGO ANIMATION) */
+    /* Rotating credit score radar rings */
+    .radar-ring {
+        position: absolute;
+        top: 50%; left: 50%;
+        width: 680px; height: 680px;
+        margin: -340px 0 0 -340px;
+        border-radius: 50%;
+        border: 1.5px dashed rgba(16, 185, 129, 0.20);
+        animation: spinSlow 38s linear infinite;
+    }
+    .radar-ring.r2 {
+        width: 980px; height: 980px;
+        margin: -490px 0 0 -490px;
+        border: 1px solid rgba(56, 189, 248, 0.12);
+        animation-direction: reverse;
+        animation-duration: 60s;
+    }
+    .radar-ring.r3 {
+        width: 1320px; height: 1320px;
+        margin: -660px 0 0 -660px;
+        border: 1px dashed rgba(16, 185, 129, 0.10);
+        animation-duration: 90s;
+    }
+    @keyframes spinSlow {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+    }
+
+    /* Flowing Credit-Risk Candlestick / Wave SVG */
+    .risk-svg-layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.55;
+    }
+    .wave-a {
+        animation: waveDrift 14s ease-in-out infinite alternate;
+    }
+    .wave-b {
+        animation: waveDrift 20s ease-in-out infinite alternate-reverse;
+    }
+    .candle-group {
+        animation: candlePulse 5s ease-in-out infinite alternate;
+    }
+    @keyframes waveDrift {
+        0%   { transform: translateX(-30px); }
+        100% { transform: translateX(30px); }
+    }
+    @keyframes candlePulse {
+        0%   { opacity: 0.55; }
+        100% { opacity: 0.95; }
+    }
+
+    /* Floating emerald data particles */
+    .particle {
+        position: absolute;
+        width: 5px; height: 5px;
+        border-radius: 50%;
+        background: #10B981;
+        box-shadow: 0 0 10px #10B981;
+        bottom: -20px;
+        animation: floatUp 14s linear infinite;
+    }
+    .p1 { left: 12%; animation-delay: 0s; }
+    .p2 { left: 28%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 10px #38BDF8; }
+    .p3 { left: 47%; animation-delay: 1.5s; }
+    .p4 { left: 66%; animation-delay: 5s; background:#F59E0B; box-shadow:0 0 10px #F59E0B; }
+    .p5 { left: 82%; animation-delay: 2.5s; }
+    .p6 { left: 92%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 10px #38BDF8; }
+    @keyframes floatUp {
+        0%   { transform: translateY(0) scale(0.8); opacity: 0; }
+        15%  { opacity: 0.9; }
+        85%  { opacity: 0.6; }
+        100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
+    }
+
+    /* SPLASH OVERLAY (LOGO ANIMATION PRESERVED) */
     .splash-overlay {
         position: fixed;
         inset: 0;
@@ -225,30 +297,19 @@ BG_CSS = """
         filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
     }
     .splash-title {
-        font-size: 2.6rem;
-        font-weight: 900;
-        letter-spacing: 6px;
-        color: #F8FAFC;
-        margin-top: 18px;
+        font-size: 2.6rem; font-weight: 900; letter-spacing: 6px;
+        color: #F8FAFC; margin-top: 18px;
     }
     .splash-sub {
-        font-size: 0.95rem;
-        letter-spacing: 3px;
-        color: #10B981;
-        font-weight: 700;
-        margin-top: 6px;
+        font-size: 0.95rem; letter-spacing: 3px; color: #10B981;
+        font-weight: 700; margin-top: 6px;
     }
     .splash-bar {
-        width: 200px;
-        height: 4px;
-        background: #1E3A5F;
-        border-radius: 4px;
-        margin-top: 24px;
-        overflow: hidden;
+        width: 200px; height: 4px; background: #1E3A5F;
+        border-radius: 4px; margin-top: 24px; overflow: hidden;
     }
     .splash-bar-fill {
-        width: 100%;
-        height: 100%;
+        width: 100%; height: 100%;
         background: linear-gradient(90deg, #10B981, #38BDF8);
         transform-origin: left;
         animation: loadBar 2.1s linear forwards;
@@ -266,7 +327,7 @@ BG_CSS = """
         to   { transform: scaleX(1); }
     }
 
-    /* SIDEBAR & HEADER */
+    /* SIDEBAR & UI */
     section[data-testid="stSidebar"] {
         background-color: rgba(14, 24, 45, 0.94);
         border-right: 1px solid #1E3A5F;
@@ -343,7 +404,70 @@ BG_CSS = """
     }
 </style>
 """
+
 st.markdown(BG_CSS, unsafe_allow_html=True)
+
+# Inject the animated credit-risk layer (waves + candlesticks + radar + particles)
+st.markdown("""
+<div id="credit-anim-bg">
+    <div class="radar-ring"></div>
+    <div class="radar-ring r2"></div>
+    <div class="radar-ring r3"></div>
+
+    <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#10B981" stop-opacity="0.35"/>
+                <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#10B981" stop-opacity="0.35"/>
+            </linearGradient>
+            <linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0D9488" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.18"/>
+            </linearGradient>
+        </defs>
+
+        <!-- Credit Risk Flowing Waves -->
+        <g class="wave-a">
+            <path d="M -100 650 C 250 520, 500 760, 820 620 C 1100 500, 1300 680, 1540 580 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/>
+            <path d="M -100 700 C 300 600, 600 790, 900 670 C 1150 570, 1350 720, 1540 650" stroke="#10B981" stroke-width="2" fill="none" opacity="0.5"/>
+        </g>
+        <g class="wave-b">
+            <path d="M -100 760 C 280 680, 560 820, 860 720 C 1140 630, 1360 780, 1540 720 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/>
+            <path d="M -100 430 C 320 360, 640 510, 960 410 C 1220 330, 1380 450, 1540 400" stroke="#38BDF8" stroke-width="1.5" fill="none" opacity="0.35"/>
+        </g>
+
+        <!-- Simulated Credit Risk Candlesticks -->
+        <g class="candle-group" stroke-width="2">
+            <line x1="150" y1="260" x2="150" y2="390" stroke="#10B981" opacity="0.35"/>
+            <rect x="142" y="290" width="16" height="65" fill="#10B981" opacity="0.25"/>
+
+            <line x1="230" y1="220" x2="230" y2="360" stroke="#EF4444" opacity="0.30"/>
+            <rect x="222" y="250" width="16" height="70" fill="#EF4444" opacity="0.20"/>
+
+            <line x1="310" y1="200" x2="310" y2="330" stroke="#10B981" opacity="0.35"/>
+            <rect x="302" y="230" width="16" height="60" fill="#10B981" opacity="0.25"/>
+
+            <line x1="1080" y1="240" x2="1080" y2="370" stroke="#38BDF8" opacity="0.35"/>
+            <rect x="1072" y="265" width="16" height="70" fill="#38BDF8" opacity="0.22"/>
+
+            <line x1="1160" y1="190" x2="1160" y2="320" stroke="#10B981" opacity="0.35"/>
+            <rect x="1152" y="215" width="16" height="65" fill="#10B981" opacity="0.24"/>
+
+            <line x1="1240" y1="260" x2="1240" y2="410" stroke="#EF4444" opacity="0.30"/>
+            <rect x="1232" y="290" width="16" height="75" fill="#EF4444" opacity="0.20"/>
+        </g>
+    </svg>
+
+    <!-- Floating Credit Particles -->
+    <div class="particle p1"></div>
+    <div class="particle p2"></div>
+    <div class="particle p3"></div>
+    <div class="particle p4"></div>
+    <div class="particle p5"></div>
+    <div class="particle p6"></div>
+</div>
+""", unsafe_allow_html=True)
 
 # Logo splash (preserved)
 st.markdown("""
@@ -395,19 +519,6 @@ with st.sidebar:
     st.metric("Gini Coefficient", f"{gini:.3f}")
     st.metric("KS Statistic", f"{ks:.3f}")
     st.caption("Synthetic SA retail credit data · 300–850 scale")
-
-# 7 page-specific credit/risk photo backgrounds
-PAGE_BG_IMAGES = {
-    "01 · Credit Intelligence": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80",      # Financial skyscrapers / banking district
-    "02 · Applicant Scorecard": "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1920&q=80",      # Financial statements / credit risk analysis
-    "03 · Portfolio Batch Scorer": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1920&q=80",   # Data / analytics dashboards
-    "04 · WoE & IV Matrix": "https://images.unsplash.com/photo-1543286386-713bdd548da4?auto=format&fit=crop&w=1920&q=80",            # Charts / statistical charts
-    "05 · Cutoff & Stress Test": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1920&q=80",    # Stock/risk stress market chart
-    "06 · PSI Stability Monitor": "https://images.unsplash.com/photo-1504868584819-f8e8b4b6d7e3?auto=format&fit=crop&w=1920&q=80",    # Server / monitoring infrastructure
-    "07 · NCA & Governance": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1920&q=80",        # Governance / legal documents / compliance
-}
-bg_url = PAGE_BG_IMAGES[menu]
-st.markdown(f'<div id="page-bg" style="background-image: url(\'{bg_url}\');"></div>', unsafe_allow_html=True)
 
 # ---------------------------------------------------------
 # 5. TOP HEADER
