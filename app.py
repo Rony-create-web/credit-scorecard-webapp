@@ -200,6 +200,11 @@ def train_scorecard():
         test_probs.append(p)
         test_loans.append(X_test.loc[idx, "loan_amount"])
 
+    # Convert to NumPy arrays BEFORE indexing
+    test_scores = np.array(test_scores)
+    test_probs = np.array(test_probs)
+    test_loans = np.array(test_loans)
+
     bands = pd.cut(test_scores, bins=[300, 580, 650, 720, 850], labels=["<580", "580-649", "650-719", "720+"])
     hazard_df = pd.DataFrame({"ScoreBand": bands, "Default": y_test.values}).groupby("ScoreBand", observed=False)["Default"].mean().reset_index()
     hazard_df["AnnualisedHazardProxy (%)"] = (hazard_df["Default"] / 3.0 * 100).round(2)
@@ -225,7 +230,7 @@ def train_scorecard():
             mob_rows.append({"ScoreBand": band_name, "MOB": mob, "CumDefault (%)": round(min(cum, 0.99) * 100, 2)})
     vintage_df = pd.DataFrame(mob_rows)
 
-    # PSI by feature (train vs test WoE distribution)
+    # PSI by feature
     psi_feature_rows = []
     for col in X_train_woe.columns:
         hist_tr, _ = np.histogram(X_train_woe[col], bins=5)
@@ -239,8 +244,8 @@ def train_scorecard():
     return (
         lr, binning_rules, auc, gini, ks, brier, logloss, precision, recall, f1, cm,
         pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe, iv_summary, woe_detail_df,
-        coef_table, vif_df, lift_df, train_scores, np.array(test_scores), np.array(test_probs),
-        np.array(test_loans), hazard_df, cal_summary, vintage_df, psi_feature_df, X_test, y_test.values
+        coef_table, vif_df, lift_df, train_scores, test_scores, test_probs,
+        test_loans, hazard_df, cal_summary, vintage_df, psi_feature_df, X_test, y_test.values
     )
 
 
@@ -750,7 +755,6 @@ elif menu == "03 · Portfolio Batch Scorer":
             approval_rate_batch = (res_df["Decision"] == "APPROVE").mean() * 100
             total_ead_batch = res_df["loan_amount"].sum()
             total_el_batch = res_df["Expected_Loss_R"].sum()
-            # Unexpected Loss proxy: 99% tail shock
             ul_proxy = res_df["Expected_Loss_R"].std() * 2.33
             f1.metric("Batch Approval Rate", f"{approval_rate_batch:.1f}%")
             f2.metric("Total EAD (R)", f"R {total_ead_batch:,.0f}")
@@ -919,7 +923,6 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
     c3.metric("Net Portfolio Profit (R)", f"R {net_portfolio_profit:,.0f}")
     c4.metric("Profit-Optimal Cutoff", f"{opt_cutoff} (R {opt_profit:,.0f})")
 
-    # Profit & RAROC curves
     c_p1, c_p2 = st.columns(2)
     with c_p1:
         fig_p, ax_p = plt.subplots(figsize=(6, 3))
@@ -945,7 +948,6 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
         ax_r.tick_params(colors="#E2E8F0")
         st.pyplot(fig_r)
 
-    # Efficient Frontier
     st.subheader("Efficient Frontier: Approval Rate vs Default Rate")
     fig_ef, ax_ef = plt.subplots(figsize=(7, 3))
     fig_ef.patch.set_facecolor('#1C2541')
@@ -956,7 +958,6 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
     ax_ef.tick_params(colors="#E2E8F0")
     st.pyplot(fig_ef)
 
-    # 3 Macro Stress Scenarios
     st.subheader("Macro Stress Scenarios (Mild / Severe / Extreme)")
     scen_cols = st.columns(3)
     for i, (label, shock_pct) in enumerate([("Mild Recession (+15% PD)", 15), ("Severe Recession (+35% PD)", 35), ("Extreme Stress (+60% PD)", 60)]):
@@ -964,11 +965,9 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
         s_def = stressed_p[approved_mask].mean() if approved_mask.sum() > 0 else 0
         scen_cols[i].metric(label, f"{s_def:.1%}", delta=f"+{s_def - base_default:.1%}")
 
-    # Break-even default rate
     breakeven_pd = approx_annual_rate * avg_term_years / (avg_term_years * (1 + 0.65))
     st.info(f"**Break-even Default Rate** at 12% annual rate & 65% LGD is approx **{breakeven_pd:.1%}**.")
 
-    # Monte Carlo VaR / Expected Shortfall
     st.subheader("Monte Carlo Portfolio Profit Simulation (1,000 draws)")
     rng = np.random.default_rng(42)
     n_sim = 1000
@@ -1051,7 +1050,6 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
 elif menu == "07 · Fairness, Math Model Card & API":
     st.markdown("## Fairness, Model Risk Management (MRM), Math Card & Live API Sandbox")
 
-    # Fairness across Age, Income, Delinquency bands
     cutoff_ref = 620
     df_fair = X_test.copy()
     df_fair["score"] = test_scores
