@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import roc_auc_score, roc_curve
+from sklearn.metrics import roc_auc_score
 import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------
@@ -17,340 +17,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------
-# 2. ANIMATED BACKGROUND + SPLASH + THEME CSS
-# ---------------------------------------------------------
-st.markdown("""
-<style>
-    /* ANIMATED QUANT BACKGROUND */
-    .bg-grid {
-        position: fixed;
-        top: 0; left: 0;
-        width: 100vw; height: 100vh;
-        z-index: -2;
-        background-color: #0B132B;
-        background-image:
-            radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.12), transparent 35%),
-            radial-gradient(circle at 80% 70%, rgba(56, 189, 248, 0.10), transparent 40%),
-            linear-gradient(rgba(30, 58, 95, 0.22) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(30, 58, 95, 0.22) 1px, transparent 1px);
-        background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
-        animation: bgShift 18s ease-in-out infinite alternate;
-    }
-    @keyframes bgShift {
-        0%   { background-position: 0 0, 0 0, 0 0, 0 0; }
-        100% { background-position: 0 0, 0 0, 24px 24px, 24px 24px; }
-    }
-
-    .stApp {
-        background: transparent;
-        color: #E2E8F0;
-    }
-
-    section[data-testid="stSidebar"] {
-        background-color: #0E182D;
-        border-right: 1px solid #1E3A5F;
-    }
-    section[data-testid="stSidebar"] h1,
-    section[data-testid="stSidebar"] h2,
-    section[data-testid="stSidebar"] h3 {
-        color: #10B981;
-    }
-
-    /* SPLASH SCREEN */
-    .splash-overlay {
-        position: fixed;
-        top: 0; left: 0;
-        width: 100vw; height: 100vh;
-        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
-        z-index: 999999;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
-        pointer-events: none;
-    }
-    .splash-logo-ring {
-        animation: pulseGlow 1.8s infinite ease-in-out;
-        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
-    }
-    .splash-title {
-        font-size: 2.6rem;
-        font-weight: 900;
-        letter-spacing: 6px;
-        color: #F8FAFC;
-        margin-top: 18px;
-    }
-    .splash-sub {
-        font-size: 0.95rem;
-        letter-spacing: 3px;
-        color: #10B981;
-        font-weight: 700;
-        margin-top: 6px;
-    }
-    .splash-bar {
-        width: 200px;
-        height: 4px;
-        background: #1E3A5F;
-        border-radius: 4px;
-        margin-top: 24px;
-        overflow: hidden;
-    }
-    .splash-bar-fill {
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, #10B981, #38BDF8);
-        transform-origin: left;
-        animation: loadBar 2.1s linear forwards;
-    }
-    @keyframes splashFadeOut {
-        0%   { opacity: 1; visibility: visible; }
-        100% { opacity: 0; visibility: hidden; }
-    }
-    @keyframes pulseGlow {
-        0%, 100% { transform: scale(1); }
-        50%      { transform: scale(1.08); }
-    }
-    @keyframes loadBar {
-        from { transform: scaleX(0); }
-        to   { transform: scaleX(1); }
-    }
-
-    /* TOP BRAND HEADER */
-    .top-brand {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: linear-gradient(90deg, #111C33 0%, #162544 100%);
-        border: 1px solid #1E3A5F;
-        border-bottom: 3px solid #10B981;
-        padding: 1rem 1.6rem;
-        border-radius: 14px;
-        margin-bottom: 1.6rem;
-        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    }
-    .brand-left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-    }
-    .brand-name {
-        font-size: 1.65rem;
-        font-weight: 900;
-        letter-spacing: 3px;
-        color: #F8FAFC;
-        line-height: 1.05;
-    }
-    .brand-sub {
-        font-size: 0.75rem;
-        color: #10B981;
-        letter-spacing: 1.8px;
-        font-weight: 800;
-        margin-top: 4px;
-    }
-    .brand-right {
-        font-size: 0.88rem;
-        color: #94A3B8;
-        font-weight: 600;
-        background: rgba(16, 185, 129, 0.1);
-        border: 1px solid rgba(16, 185, 129, 0.35);
-        padding: 6px 14px;
-        border-radius: 20px;
-    }
-
-    /* HERO */
-    .hero-box {
-        background: linear-gradient(135deg, rgba(22,37,68,0.92) 0%, rgba(17,28,51,0.92) 100%);
-        border: 1px solid #2B4268;
-        border-left: 5px solid #10B981;
-        border-radius: 14px;
-        padding: 1.8rem 2rem;
-        margin-bottom: 1.6rem;
-        backdrop-filter: blur(8px);
-    }
-    .hero-title {
-        font-size: 2.1rem;
-        font-weight: 900;
-        color: #F8FAFC;
-        margin: 0 0 0.5rem 0;
-    }
-    .hero-text {
-        font-size: 1.05rem;
-        color: #CBD5E1;
-        max-width: 850px;
-        line-height: 1.6;
-    }
-
-    /* KPI PILLS */
-    .kpi-pill {
-        background: rgba(17, 28, 51, 0.9);
-        border: 1px solid #263B5E;
-        border-left: 3px solid #10B981;
-        border-radius: 10px;
-        padding: 0.75rem 1rem;
-        backdrop-filter: blur(6px);
-    }
-    .kpi-pill .k-label {
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: #94A3B8;
-        font-weight: 700;
-    }
-    .kpi-pill .k-val {
-        font-size: 1.3rem;
-        font-weight: 800;
-        color: #F8FAFC;
-        margin-top: 2px;
-    }
-
-    /* FEATURE CARDS */
-    .credit-card {
-        background: rgba(28, 37, 65, 0.92);
-        border: 1px solid #334E73;
-        border-top: 3px solid #10B981;
-        border-radius: 12px;
-        padding: 1.2rem 1.3rem;
-        margin-bottom: 1rem;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
-        transition: transform 0.2s ease;
-    }
-    .credit-card:hover {
-        transform: translateY(-3px);
-        border-color: #10B981;
-    }
-    .credit-card .label {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 1.2px;
-        color: #38BDF8;
-        font-weight: 700;
-    }
-    .credit-card .value {
-        font-size: 1.15rem;
-        font-weight: 800;
-        color: #F8FAFC;
-        margin-top: 0.3rem;
-    }
-    .credit-card p {
-        color: #94A3B8;
-        margin-top: 0.5rem;
-        font-size: 0.92rem;
-    }
-
-    /* CAPABILITY TILES */
-    .cap-tile {
-        background: rgba(17, 28, 51, 0.9);
-        border: 1px solid #263B5E;
-        border-radius: 12px;
-        padding: 1.1rem;
-        text-align: center;
-    }
-    .cap-label {
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 1.1px;
-        color: #94A3B8;
-        font-weight: 600;
-    }
-    .cap-val {
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: #10B981;
-        margin-top: 0.3rem;
-    }
-
-    /* BADGES */
-    .badge-approve {
-        background: rgba(16, 185, 129, 0.18);
-        color: #10B981;
-        border: 1px solid #10B981;
-        padding: 6px 16px;
-        border-radius: 20px;
-        font-weight: 800;
-        display: inline-block;
-    }
-    .badge-review {
-        background: rgba(245, 158, 11, 0.18);
-        color: #F59E0B;
-        border: 1px solid #F59E0B;
-        padding: 6px 16px;
-        border-radius: 20px;
-        font-weight: 800;
-        display: inline-block;
-    }
-    .badge-decline {
-        background: rgba(239, 68, 68, 0.18);
-        color: #EF4444;
-        border: 1px solid #EF4444;
-        padding: 6px 16px;
-        border-radius: 20px;
-        font-weight: 800;
-        display: inline-block;
-    }
-
-    /* SIDEBAR MENU */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label {
-        background: #1C2541;
-        border: 1px solid #2D3E5E;
-        padding: 10px 14px;
-        border-radius: 10px;
-        margin-bottom: 8px;
-        color: #E2E8F0 !important;
-        font-weight: 600;
-        transition: all 0.2s ease;
-        width: 100%;
-        display: flex;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {
-        display: none;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-        border-color: #10B981;
-        background: #23304F;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
-        background: linear-gradient(90deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.06) 100%);
-        border: 1px solid #10B981;
-        color: #10B981 !important;
-        box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
-    }
-</style>
-
-<!-- Animated Background Div -->
-<div class="bg-grid"></div>
-""", unsafe_allow_html=True)
-
-# ---------------------------------------------------------
-# 3. SPLASH OVERLAY
-# ---------------------------------------------------------
-st.markdown("""
-<div class="splash-overlay">
-    <div class="splash-logo-ring">
-        <svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="lensGradSplash" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#10B981"/>
-              <stop offset="100%" stop-color="#0D9488"/>
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGradSplash)" stroke-width="3"/>
-          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
-          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
-        </svg>
-    </div>
-    <div class="splash-title">SCORELENS</div>
-    <div class="splash-sub">SA CREDIT DECISION ENGINE</div>
-    <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-        ✓ WoE Binning Engine &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Factor Breakdown
-    </div>
-    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
-</div>
-""", unsafe_allow_html=True)
-
-# ---------------------------------------------------------
-# 4. MODEL TRAINING & ENGINE
+# 2. MODEL TRAINING
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -437,12 +104,14 @@ def train_scorecard():
     df_eval["cum_good"] = (df_eval["y"] == 0).cumsum() / (df_eval["y"] == 0).sum()
     ks = (df_eval["cum_bad"] - df_eval["cum_good"]).abs().max()
 
-    train_scores, test_scores, test_probs = [], [], []
+    train_scores = []
     for _, row in X_train_woe.iterrows():
         p = lr.predict_proba(pd.DataFrame([row]))[0, 1]
         s = int(600 - 50 * np.log(max(p, 1e-6) / max(1 - p, 1e-6)))
         train_scores.append(max(300, min(850, s)))
+    train_scores = np.array(train_scores)
 
+    test_scores, test_probs = [], []
     for _, row in X_test_woe.iterrows():
         p = lr.predict_proba(pd.DataFrame([row]))[0, 1]
         s = int(600 - 50 * np.log(max(p, 1e-6) / max(1 - p, 1e-6)))
@@ -451,7 +120,7 @@ def train_scorecard():
 
     return (
         lr, binning_rules, auc, gini, ks,
-        X_train_woe, iv_summary, np.array(train_scores),
+        X_train_woe, iv_summary, train_scores,
         np.array(test_scores), np.array(test_probs), X_test, y_test.values
     )
 
@@ -518,7 +187,230 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 5. HEADER
+# 3. REAL PICTURE BACKGROUNDS (CREDIT / RISK THEME) + SPLASH
+# ---------------------------------------------------------
+BG_CSS = """
+<style>
+    .stApp { background: transparent !important; color: #E2E8F0; }
+
+    /* Fixed real-image background layer with dark navy overlay for readability */
+    #page-bg {
+        position: fixed;
+        inset: 0;
+        z-index: -2;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-blend-mode: multiply;
+        background-color: #0B132B;
+        opacity: 0.45;
+        transition: background-image 0.6s ease;
+    }
+
+    /* SPLASH OVERLAY (LOGO ANIMATION) */
+    .splash-overlay {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
+        z-index: 999999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
+        pointer-events: none;
+    }
+    .splash-logo-ring {
+        animation: pulseGlow 1.8s infinite ease-in-out;
+        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
+    }
+    .splash-title {
+        font-size: 2.6rem;
+        font-weight: 900;
+        letter-spacing: 6px;
+        color: #F8FAFC;
+        margin-top: 18px;
+    }
+    .splash-sub {
+        font-size: 0.95rem;
+        letter-spacing: 3px;
+        color: #10B981;
+        font-weight: 700;
+        margin-top: 6px;
+    }
+    .splash-bar {
+        width: 200px;
+        height: 4px;
+        background: #1E3A5F;
+        border-radius: 4px;
+        margin-top: 24px;
+        overflow: hidden;
+    }
+    .splash-bar-fill {
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, #10B981, #38BDF8);
+        transform-origin: left;
+        animation: loadBar 2.1s linear forwards;
+    }
+    @keyframes splashFadeOut {
+        0%   { opacity: 1; visibility: visible; }
+        100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes pulseGlow {
+        0%, 100% { transform: scale(1); }
+        50%      { transform: scale(1.08); }
+    }
+    @keyframes loadBar {
+        from { transform: scaleX(0); }
+        to   { transform: scaleX(1); }
+    }
+
+    /* SIDEBAR & HEADER */
+    section[data-testid="stSidebar"] {
+        background-color: rgba(14, 24, 45, 0.94);
+        border-right: 1px solid #1E3A5F;
+    }
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 { color: #10B981; }
+
+    .top-brand {
+        display: flex; align-items: center; justify-content: space-between;
+        background: linear-gradient(90deg, rgba(17,28,51,0.95) 0%, rgba(22,37,68,0.95) 100%);
+        border: 1px solid #1E3A5F; border-bottom: 3px solid #10B981;
+        padding: 1rem 1.6rem; border-radius: 14px; margin-bottom: 1.6rem;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.35); backdrop-filter: blur(8px);
+    }
+    .brand-left { display: flex; align-items: center; gap: 16px; }
+    .brand-name { font-size: 1.65rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
+    .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
+    .brand-right {
+        font-size: 0.88rem; color: #94A3B8; font-weight: 600;
+        background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.35);
+        padding: 6px 14px; border-radius: 20px;
+    }
+
+    .hero-box {
+        background: linear-gradient(135deg, rgba(22,37,68,0.92) 0%, rgba(17,28,51,0.92) 100%);
+        border: 1px solid #2B4268; border-left: 5px solid #10B981;
+        border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem;
+        backdrop-filter: blur(8px);
+    }
+    .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
+    .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
+
+    .kpi-pill {
+        background: rgba(17,28,51,0.9); border: 1px solid #263B5E;
+        border-left: 3px solid #10B981; border-radius: 10px;
+        padding: 0.75rem 1rem; backdrop-filter: blur(6px);
+    }
+    .kpi-pill .k-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #94A3B8; font-weight: 700; }
+    .kpi-pill .k-val { font-size: 1.3rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
+
+    .credit-card {
+        background: rgba(28,37,65,0.92); border: 1px solid #334E73; border-top: 3px solid #10B981;
+        border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(6px);
+    }
+    .credit-card:hover { transform: translateY(-3px); border-color: #10B981; }
+    .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
+    .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
+    .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
+
+    .cap-tile {
+        background: rgba(17,28,51,0.9); border: 1px solid #263B5E; border-radius: 12px;
+        padding: 1.1rem; text-align: center; backdrop-filter: blur(6px);
+    }
+    .cap-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
+    .cap-val { font-size: 1.35rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
+
+    .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
+    .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
+    .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
+        border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
+        font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(90deg, rgba(16,185,129,0.28) 0%, rgba(16,185,129,0.06) 100%);
+        border: 1px solid #10B981; color: #10B981 !important;
+        box-shadow: 0 0 14px rgba(16,185,129,0.28);
+    }
+</style>
+"""
+st.markdown(BG_CSS, unsafe_allow_html=True)
+
+# Logo splash (preserved)
+st.markdown("""
+<div class="splash-overlay">
+    <div class="splash-logo-ring">
+        <svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lensGradSplash" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#0D9488"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGradSplash)" stroke-width="3"/>
+          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+        </svg>
+    </div>
+    <div class="splash-title">SCORELENS</div>
+    <div class="splash-sub">SA CREDIT DECISION ENGINE</div>
+    <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
+        ✓ WoE Binning &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Breakdown
+    </div>
+    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+</div>
+""", unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# 4. SIDEBAR MENU
+# ---------------------------------------------------------
+with st.sidebar:
+    st.markdown("### 🛡️ ScoreLens Menu")
+    menu = st.radio(
+        "Navigation",
+        [
+            "01 · Credit Intelligence",
+            "02 · Applicant Scorecard",
+            "03 · Portfolio Batch Scorer",
+            "04 · WoE & IV Matrix",
+            "05 · Cutoff & Stress Test",
+            "06 · PSI Stability Monitor",
+            "07 · NCA & Governance"
+        ],
+        label_visibility="collapsed"
+    )
+    st.divider()
+    st.markdown("#### Model Performance")
+    st.metric("Test ROC-AUC", f"{auc:.3f}")
+    st.metric("Gini Coefficient", f"{gini:.3f}")
+    st.metric("KS Statistic", f"{ks:.3f}")
+    st.caption("Synthetic SA retail credit data · 300–850 scale")
+
+# 7 page-specific credit/risk photo backgrounds
+PAGE_BG_IMAGES = {
+    "01 · Credit Intelligence": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=80",      # Financial skyscrapers / banking district
+    "02 · Applicant Scorecard": "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1920&q=80",      # Financial statements / credit risk analysis
+    "03 · Portfolio Batch Scorer": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1920&q=80",   # Data / analytics dashboards
+    "04 · WoE & IV Matrix": "https://images.unsplash.com/photo-1543286386-713bdd548da4?auto=format&fit=crop&w=1920&q=80",            # Charts / statistical charts
+    "05 · Cutoff & Stress Test": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1920&q=80",    # Stock/risk stress market chart
+    "06 · PSI Stability Monitor": "https://images.unsplash.com/photo-1504868584819-f8e8b4b6d7e3?auto=format&fit=crop&w=1920&q=80",    # Server / monitoring infrastructure
+    "07 · NCA & Governance": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1920&q=80",        # Governance / legal documents / compliance
+}
+bg_url = PAGE_BG_IMAGES[menu]
+st.markdown(f'<div id="page-bg" style="background-image: url(\'{bg_url}\');"></div>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# 5. TOP HEADER
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
@@ -545,34 +437,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 6. SIDEBAR
-# ---------------------------------------------------------
-with st.sidebar:
-    st.markdown("### 🛡️ ScoreLens Menu")
-    menu = st.radio(
-        "Navigation",
-        [
-            "01 · Credit Intelligence",
-            "02 · Applicant Scorecard",
-            "03 · Portfolio Batch Scorer",
-            "04 · WoE & IV Matrix",
-            "05 · Cutoff & Stress Test",
-            "06 · PSI Stability Monitor",
-            "07 · Cohorts & Risk Bands",
-            "08 · Model Card & Governance"
-        ],
-        label_visibility="collapsed"
-    )
-    st.divider()
-    st.markdown("#### Model Performance")
-    st.metric("Test ROC-AUC", f"{auc:.3f}")
-    st.metric("Gini Coefficient", f"{gini:.3f}")
-    st.metric("KS Statistic", f"{ks:.3f}")
-    st.caption("Synthetic SA retail credit data · 300–850 scale")
-
-
-# ---------------------------------------------------------
-# 7. MODULES
+# 6. PAGE CONTENT
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
     st.markdown("""
@@ -765,11 +630,8 @@ elif menu == "05 · Cutoff & Stress Test":
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
     shock = st.slider("Macro Stress Shock: DTI / Rate Increase (%)", 0, 50, 15, 5)
 
-    # Base approval
     approved_mask = test_scores >= cutoff
     base_default = test_probs[approved_mask].mean() if approved_mask.sum() > 0 else 0.0
-
-    # Stressed probabilities (elevated default)
     stressed_probs = np.clip(test_probs * (1 + shock / 100.0), 0, 0.99)
     stressed_default = stressed_probs[approved_mask].mean() if approved_mask.sum() > 0 else 0.0
 
@@ -798,33 +660,15 @@ elif menu == "06 · PSI Stability Monitor":
     status = "🟢 STABLE" if psi < 0.1 else ("🟠 MONITOR" if psi < 0.25 else "🔴 ALERT")
     st.metric("PSI Value", f"{psi:.4f}")
     st.subheader(status)
+    st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
 
-elif menu == "07 · Cohorts & Risk Bands":
-    st.markdown("## Risk Band & Segment Default Analysis")
-    df_cohort = X_test.copy()
-    df_cohort["default"] = y_test
-    df_cohort["dti_band"] = pd.cut(df_cohort["dti"], bins=[0, 0.3, 0.45, 0.6, 1.0], labels=["<30%", "30-45%", "45-60%", ">60%"])
-    band = df_cohort.groupby("dti_band", observed=False)["default"].agg(["count", "mean"]).reset_index()
-    band["mean"] = (band["mean"] * 100).round(1)
-    st.dataframe(band, use_container_width=True)
-
-    fig4, ax4 = plt.subplots(figsize=(7, 3))
-    fig4.patch.set_facecolor('#1C2541')
-    ax4.set_facecolor('#1C2541')
-    ax4.bar(band["dti_band"].astype(str), band["mean"], color="#38BDF8")
-    ax4.set_ylabel("Default Rate (%)", color="#E2E8F0")
-    ax4.tick_params(colors="#E2E8F0")
-    st.pyplot(fig4)
-
-elif menu == "08 · Model Card & Governance":
-    st.markdown("## Model Card, Compliance & Limitations")
+elif menu == "07 · NCA & Governance":
+    st.markdown("## NCA, POPIA & Governance")
     st.markdown("""
-    - **Algorithm**: Logistic Regression on WoE-encoded features.
-    - **Explainability**: Linear SHAP equivalent (`coef × (x − mean)`).
-    - **Expected Loss**: `EL = PD × LGD × EAD`, with user-adjustable LGD.
-    - **Stress Testing**: Macro shock slider simulates interest-rate/DTI pressure.
-    - **Privacy (POPIA)**: Synthetic SA-style data only; no real individual bureau records stored.
-    - **NCA Governance**: Affordability checks and adverse action reason codes included.
+    - **Affordability Overrides**: DTI > 45% or 2+ delinquencies trigger mandatory policy flags.
+    - **Explainability**: Every score provides SHAP-equivalent factor breakdown and adverse action reason codes.
+    - **Privacy (POPIA)**: This demo uses synthetic SA-style data; production deployments must enforce access control and data minimization.
+    - **Monitoring**: PSI tracks score distribution drift across batches.
     """)
 
 st.divider()
