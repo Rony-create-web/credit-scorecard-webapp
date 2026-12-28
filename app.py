@@ -17,7 +17,7 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------
-# 2. MODEL TRAINING
+# 2. MODEL TRAINING (CACHED)
 # ---------------------------------------------------------
 @st.cache_resource
 def train_scorecard():
@@ -187,95 +187,114 @@ def draw_score_gauge(score):
 
 
 # ---------------------------------------------------------
-# 3. ON-GOING ANIMATED CREDIT/RISK BACKGROUND + SPLASH
+# 3. LIVE ONGOING ANIMATED BACKGROUND + CSS + SPLASH
 # ---------------------------------------------------------
-BG_CSS = """
+st.markdown("""
 <style>
-    .stApp { background: #081226 !important; color: #E2E8F0; }
+    /* Transparent Streamlit backgrounds so animated layer shows */
+    .stApp {
+        background: transparent !important;
+        color: #E2E8F0;
+    }
+    [data-testid="stAppViewContainer"] {
+        background: transparent !important;
+    }
+    [data-testid="stHeader"] {
+        background: transparent !important;
+    }
 
-    /* Animated Credit Risk Picture Layer */
+    /* Animated background layer */
     #credit-anim-bg {
         position: fixed;
         inset: 0;
-        z-index: -2;
+        width: 100vw;
+        height: 100vh;
+        z-index: 0;
+        pointer-events: none;
         overflow: hidden;
-        background: radial-gradient(circle at 50% 30%, #102444 0%, #09162E 55%, #060E1F 100%);
+        background: radial-gradient(circle at 50% 35%, #11274a 0%, #0B132B 55%, #060B18 100%);
     }
 
-    /* Rotating credit score radar rings */
+    /* Push app content above background */
+    .main, section.main, [data-testid="stAppViewContainer"] > .main {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Rotating radar rings */
     .radar-ring {
         position: absolute;
         top: 50%; left: 50%;
-        width: 680px; height: 680px;
-        margin: -340px 0 0 -340px;
+        width: 620px; height: 620px;
+        margin: -310px 0 0 -310px;
         border-radius: 50%;
-        border: 1.5px dashed rgba(16, 185, 129, 0.20);
-        animation: spinSlow 38s linear infinite;
+        border: 2px dashed rgba(16, 185, 129, 0.28);
+        animation: spinSlow 30s linear infinite;
     }
     .radar-ring.r2 {
-        width: 980px; height: 980px;
-        margin: -490px 0 0 -490px;
-        border: 1px solid rgba(56, 189, 248, 0.12);
+        width: 960px; height: 960px;
+        margin: -480px 0 0 -480px;
+        border: 1.5px solid rgba(56, 189, 248, 0.20);
         animation-direction: reverse;
-        animation-duration: 60s;
+        animation-duration: 50s;
     }
     .radar-ring.r3 {
         width: 1320px; height: 1320px;
         margin: -660px 0 0 -660px;
-        border: 1px dashed rgba(16, 185, 129, 0.10);
-        animation-duration: 90s;
+        border: 1.5px dashed rgba(16, 185, 129, 0.14);
+        animation-duration: 75s;
     }
     @keyframes spinSlow {
         from { transform: rotate(0deg); }
         to   { transform: rotate(360deg); }
     }
 
-    /* Flowing Credit-Risk Candlestick / Wave SVG */
+    /* Flowing credit-risk waves */
     .risk-svg-layer {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        opacity: 0.55;
+        opacity: 0.88;
     }
     .wave-a {
-        animation: waveDrift 14s ease-in-out infinite alternate;
+        animation: waveDrift 12s ease-in-out infinite alternate;
     }
     .wave-b {
-        animation: waveDrift 20s ease-in-out infinite alternate-reverse;
+        animation: waveDrift 18s ease-in-out infinite alternate-reverse;
     }
     .candle-group {
-        animation: candlePulse 5s ease-in-out infinite alternate;
+        animation: candlePulse 4s ease-in-out infinite alternate;
     }
     @keyframes waveDrift {
-        0%   { transform: translateX(-30px); }
-        100% { transform: translateX(30px); }
+        0%   { transform: translateX(-40px); }
+        100% { transform: translateX(40px); }
     }
     @keyframes candlePulse {
-        0%   { opacity: 0.55; }
+        0%   { opacity: 0.45; }
         100% { opacity: 0.95; }
     }
 
-    /* Floating emerald data particles */
+    /* Floating credit particles */
     .particle {
         position: absolute;
-        width: 5px; height: 5px;
+        width: 6px; height: 6px;
         border-radius: 50%;
         background: #10B981;
-        box-shadow: 0 0 10px #10B981;
+        box-shadow: 0 0 12px #10B981;
         bottom: -20px;
         animation: floatUp 14s linear infinite;
     }
-    .p1 { left: 12%; animation-delay: 0s; }
-    .p2 { left: 28%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 10px #38BDF8; }
-    .p3 { left: 47%; animation-delay: 1.5s; }
-    .p4 { left: 66%; animation-delay: 5s; background:#F59E0B; box-shadow:0 0 10px #F59E0B; }
-    .p5 { left: 82%; animation-delay: 2.5s; }
-    .p6 { left: 92%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 10px #38BDF8; }
+    .p1 { left: 10%; animation-delay: 0s; }
+    .p2 { left: 26%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 12px #38BDF8; }
+    .p3 { left: 45%; animation-delay: 1.5s; }
+    .p4 { left: 64%; animation-delay: 5s; background:#F59E0B; box-shadow:0 0 12px #F59E0B; }
+    .p5 { left: 80%; animation-delay: 2.5s; }
+    .p6 { left: 92%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 12px #38BDF8; }
     @keyframes floatUp {
         0%   { transform: translateY(0) scale(0.8); opacity: 0; }
-        15%  { opacity: 0.9; }
-        85%  { opacity: 0.6; }
+        15%  { opacity: 0.95; }
+        85%  { opacity: 0.65; }
         100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
     }
 
@@ -327,7 +346,7 @@ BG_CSS = """
         to   { transform: scaleX(1); }
     }
 
-    /* SIDEBAR & UI */
+    /* SIDEBAR & CARDS */
     section[data-testid="stSidebar"] {
         background-color: rgba(14, 24, 45, 0.94);
         border-right: 1px solid #1E3A5F;
@@ -403,12 +422,8 @@ BG_CSS = """
         box-shadow: 0 0 14px rgba(16,185,129,0.28);
     }
 </style>
-"""
 
-st.markdown(BG_CSS, unsafe_allow_html=True)
-
-# Inject the animated credit-risk layer (waves + candlesticks + radar + particles)
-st.markdown("""
+<!-- ONGOING ANIMATED CREDIT RISK LAYER -->
 <div id="credit-anim-bg">
     <div class="radar-ring"></div>
     <div class="radar-ring r2"></div>
@@ -417,49 +432,48 @@ st.markdown("""
     <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
             <linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#10B981" stop-opacity="0.35"/>
-                <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.25"/>
-                <stop offset="100%" stop-color="#10B981" stop-opacity="0.35"/>
+                <stop offset="0%" stop-color="#10B981" stop-opacity="0.45"/>
+                <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/>
             </linearGradient>
             <linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#0D9488" stop-opacity="0.22"/>
-                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.18"/>
+                <stop offset="0%" stop-color="#0D9488" stop-opacity="0.30"/>
+                <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.25"/>
             </linearGradient>
         </defs>
 
-        <!-- Credit Risk Flowing Waves -->
         <g class="wave-a">
-            <path d="M -100 650 C 250 520, 500 760, 820 620 C 1100 500, 1300 680, 1540 580 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/>
-            <path d="M -100 700 C 300 600, 600 790, 900 670 C 1150 570, 1350 720, 1540 650" stroke="#10B981" stroke-width="2" fill="none" opacity="0.5"/>
+            <path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/>
+            <path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.65"/>
         </g>
         <g class="wave-b">
-            <path d="M -100 760 C 280 680, 560 820, 860 720 C 1140 630, 1360 780, 1540 720 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/>
-            <path d="M -100 430 C 320 360, 640 510, 960 410 C 1220 330, 1380 450, 1540 400" stroke="#38BDF8" stroke-width="1.5" fill="none" opacity="0.35"/>
+            <path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/>
+            <path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.45"/>
         </g>
 
-        <!-- Simulated Credit Risk Candlesticks -->
-        <g class="candle-group" stroke-width="2">
-            <line x1="150" y1="260" x2="150" y2="390" stroke="#10B981" opacity="0.35"/>
-            <rect x="142" y="290" width="16" height="65" fill="#10B981" opacity="0.25"/>
+        <g class="candle-group">
+            <line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+            <rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.40"/>
 
-            <line x1="230" y1="220" x2="230" y2="360" stroke="#EF4444" opacity="0.30"/>
-            <rect x="222" y="250" width="16" height="70" fill="#EF4444" opacity="0.20"/>
+            <line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
+            <rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.40"/>
 
-            <line x1="310" y1="200" x2="310" y2="330" stroke="#10B981" opacity="0.35"/>
-            <rect x="302" y="230" width="16" height="60" fill="#10B981" opacity="0.25"/>
+            <line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+            <rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.40"/>
 
-            <line x1="1080" y1="240" x2="1080" y2="370" stroke="#38BDF8" opacity="0.35"/>
-            <rect x="1072" y="265" width="16" height="70" fill="#38BDF8" opacity="0.22"/>
+            <line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.55"/>
+            <rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.40"/>
 
-            <line x1="1160" y1="190" x2="1160" y2="320" stroke="#10B981" opacity="0.35"/>
-            <rect x="1152" y="215" width="16" height="65" fill="#10B981" opacity="0.24"/>
+            <line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.55"/>
+            <rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.40"/>
 
-            <line x1="1240" y1="260" x2="1240" y2="410" stroke="#EF4444" opacity="0.30"/>
-            <rect x="1232" y="290" width="16" height="75" fill="#EF4444" opacity="0.20"/>
+            <line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.55"/>
+            <rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.40"/>
         </g>
+
+        <circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.35"/>
     </svg>
 
-    <!-- Floating Credit Particles -->
     <div class="particle p1"></div>
     <div class="particle p2"></div>
     <div class="particle p3"></div>
@@ -467,10 +481,8 @@ st.markdown("""
     <div class="particle p5"></div>
     <div class="particle p6"></div>
 </div>
-""", unsafe_allow_html=True)
 
-# Logo splash (preserved)
-st.markdown("""
+<!-- LOGO SPLASH ANIMATION PRESERVED -->
 <div class="splash-overlay">
     <div class="splash-logo-ring">
         <svg width="128" height="128" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -784,7 +796,3 @@ elif menu == "07 · NCA & Governance":
 
 st.divider()
 st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
-
-
-
-
