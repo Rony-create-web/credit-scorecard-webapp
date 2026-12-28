@@ -149,15 +149,12 @@ if submitted:
     explainer = shap.LinearExplainer(lr, background_woe)
     shap_values = explainer.shap_values(input_woe)
 
-       exp = shap.Explanation(
-        values=shap_values[0],
-        base_values=explainer.expected_value,
-        data=input_woe.iloc[0].values,
-        feature_names=input_woe.columns.tolist()
-    )
-
+    contrib = pd.Series(shap_values[0], index=input_woe.columns).sort_values()
     fig, ax = plt.subplots(figsize=(8, 4))
-    shap.plots.bar(shap_values[0], show=False)
+    colors = ["#d62728" if v < 0 else "#2ca02c" for v in contrib.values]
+    ax.barh(contrib.index, contrib.values, color=colors)
+    ax.axvline(0, color="black", linewidth=0.8)
+    ax.set_xlabel("Contribution to Default Log-Odds (Red = Higher Risk, Green = Lower Risk)")
     st.pyplot(fig)
 
 st.divider()
