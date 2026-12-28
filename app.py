@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | Credit Risk Intelligence",
+    page_title="ScoreLens | SA Mortgage & Credit Risk Intelligence",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -26,7 +26,7 @@ def train_scorecard():
     age = np.random.randint(18, 72, n)
     income = np.random.normal(24500, 11000, n).clip(3500, 130000)
     loan_amount = np.random.normal(115000, 48000, n).clip(10000, 550000)
-    term = np.random.choice([12, 24, 36, 48, 60], n)
+    term = np.random.choice([60, 120, 180, 240, 300, 360], n)  # 5 to 30 years in months
     emp_years = np.random.randint(0, 32, n)
     delinquencies = np.random.poisson(0.55, n)
     dti = np.random.uniform(0.05, 0.85, n)
@@ -143,14 +143,27 @@ def score_applicant(input_dict):
     return score, prob, input_woe
 
 
-def policy_evaluate(d, score):
+def bond_monthly_repayment(loan_amount, annual_rate_pct, term_months):
+    """Standard SA Home Loan / Mortgage PMT formula."""
+    if annual_rate_pct <= 0 or term_months <= 0:
+        return loan_amount / max(term_months, 1)
+    r = (annual_rate_pct / 100.0) / 12.0
+    pmt = loan_amount * (r * (1 + r) ** term_months) / ((1 + r) ** term_months - 1)
+    return pmt
+
+
+def policy_evaluate(d, score, total_dti, monthly_surplus, ltv):
     flags = []
-    if d["dti"] > 0.45:
-        flags.append("NCA Affordability: Debt-to-Income ratio exceeds 45%")
+    if total_dti > 0.45:
+        flags.append("NCA Affordability: Total Debt-to-Income exceeds 45%")
+    if monthly_surplus < 0:
+        flags.append("Affordability: Negative monthly surplus after bond instalment")
     if d["delinquencies"] >= 2:
         flags.append("Repayment Conduct: 2 or more historical delinquencies")
     if d["utilization"] > 0.85:
         flags.append("Over-indebtedness: Revolving credit utilization >85%")
+    if ltv > 0.90:
+        flags.append("Mortgage LTV: Loan-to-Value exceeds 90% (larger deposit required)")
     if d["emp_years"] == 0 and d["income"] < 10000:
         flags.append("Income Stability: Unemployed or income below R10,000")
 
@@ -243,7 +256,7 @@ st.markdown("""
         inset: 0;
         width: 100%;
         height: 100%;
-        opacity: 0.88;
+        opacity: 0.95;
     }
     .wave-a { animation: waveDrift 12s ease-in-out infinite alternate; }
     .wave-b { animation: waveDrift 18s ease-in-out infinite alternate-reverse; }
@@ -253,8 +266,8 @@ st.markdown("""
         100% { transform: translateX(40px); }
     }
     @keyframes candlePulse {
-        0%   { opacity: 0.45; }
-        100% { opacity: 0.95; }
+        0%   { opacity: 0.55; }
+        100% { opacity: 1.0; }
     }
 
     .particle {
@@ -470,9 +483,9 @@ st.markdown("""
 </svg>
 </div>
 <div class="splash-title">SCORELENS</div>
-<div class="splash-sub">SA CREDIT DECISION ENGINE</div>
+<div class="splash-sub">SA MORTGAGE & CREDIT RISK ENGINE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-✓ WoE Binning &nbsp;·&nbsp; ✓ NCA Affordability &nbsp;·&nbsp; ✓ SHAP Breakdown
+✓ Bond PMT Affordability &nbsp;·&nbsp; ✓ NCA Checks &nbsp;·&nbsp; ✓ SHAP Breakdown
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
@@ -487,7 +500,7 @@ with st.sidebar:
         "Navigation",
         [
             "01 · Credit Intelligence",
-            "02 · Applicant Scorecard",
+            "02 · Mortgage & Bond Scorecard",
             "03 · Portfolio Batch Scorer",
             "04 · WoE & IV Matrix",
             "05 · Cutoff & Stress Test",
@@ -501,7 +514,7 @@ with st.sidebar:
     st.metric("Test ROC-AUC", f"{auc:.3f}")
     st.metric("Gini Coefficient", f"{gini:.3f}")
     st.metric("KS Statistic", f"{ks:.3f}")
-    st.caption("Synthetic SA retail credit data · 300–850 scale")
+    st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
 
 # ---------------------------------------------------------
 # 5. TOP HEADER
@@ -523,10 +536,10 @@ st.markdown("""
 </svg>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">CREDIT RISK INTELLIGENCE</div>
+<div class="brand-sub">SA MORTGAGE & CREDIT RISK INTELLIGENCE</div>
 </div>
 </div>
-<div class="brand-right">SA Credit Risk · NCA-Aware Decisioning</div>
+<div class="brand-right">Home Loan Underwriting · NCA-Aware</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -536,11 +549,10 @@ st.markdown("""
 if menu == "01 · Credit Intelligence":
     st.markdown("""
 <div class="hero-box">
-<div class="hero-title">South African Credit Intelligence</div>
+<div class="hero-title">South African Mortgage & Credit Intelligence</div>
 <div class="hero-text">
-ScoreLens helps lenders understand how every applicant is scored—and <b>why</b>—before approving,
-reviewing, or declining credit. Every decision is transparent, auditable, and aligned with
-NCA affordability principles.
+ScoreLens helps home-loan underwriters and banks evaluate bond affordability, estimate default probability,
+and explain every decision under <b>NCA affordability principles</b> — using real bond repayment formulas.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -559,56 +571,64 @@ NCA affordability principles.
 
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate @ {kpi_cutoff}</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
     st.write("")
-    st.markdown("### What your scorecard isn’t telling you")
+    st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Question 1</div><div class="value">Is high income hiding over-indebtedness?</div><p>A high earner with 65% DTI can default faster than a moderate earner with 25% DTI.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 1</div><div class="value">Can the borrower actually afford the monthly bond?</div><p>We use the real PMT annuity formula at SA interest rates to check monthly surplus.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Question 2</div><div class="value">Which factors actually move the score?</div><p>SHAP-equivalent driver charts show exact log-odds impact per feature.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 2</div><div class="value">Which factors push default risk up or down?</div><p>SHAP-equivalent driver charts show exact log-odds impact per feature.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Question 3</div><div class="value">Did the last cutoff change work?</div><p>Simulate approval rates and bad debt avoided before rolling out policy.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Question 3</div><div class="value">What if interest rates rise by 2%?</div><p>Simulate stressed monthly repayments and approval cutoff trade-offs.</p></div>', unsafe_allow_html=True)
 
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">Explainability</div><div class="cap-val">Linear SHAP</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
     f2.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
     f3.markdown('<div class="cap-tile"><div class="cap-label">Expected Loss</div><div class="cap-val">PD × LGD × EAD</div></div>', unsafe_allow_html=True)
     f4.markdown('<div class="cap-tile"><div class="cap-label">Monitoring</div><div class="cap-val">PSI + Stress Test</div></div>', unsafe_allow_html=True)
 
-elif menu == "02 · Applicant Scorecard":
-    st.markdown("## Applicant Credit Assessment")
+elif menu == "02 · Mortgage & Bond Scorecard":
+    st.markdown("## Home Loan / Mortgage Affordability & Credit Assessment")
     with st.form("credit_form"):
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3 = st.columns(3)
         with c1:
             age = st.number_input("Age", 18, 80, 32)
             emp_years = st.number_input("Employment Years", 0, 40, 4)
+            income = st.number_input("Gross Monthly Income (R)", 0, 500000, 32000, step=500)
         with c2:
-            income = st.number_input("Monthly Income (R)", 0, 300000, 18500, step=500)
-            loan_amount = st.number_input("Loan Amount (R)", 0, 2000000, 120000, step=1000)
+            loan_amount = st.number_input("Home Loan / Bond Amount (R)", 0, 10000000, 1200000, step=10000)
+            property_value = st.number_input("Property Value (R)", 0, 15000000, 1500000, step=10000)
+            term_years = st.number_input("Bond Term (Years)", 5, 30, 20)
         with c3:
-            term = st.number_input("Loan Term (months)", 6, 60, 36)
+            interest_rate = st.slider("SA Prime / Bond Interest Rate (%)", 7.0, 16.0, 11.5, 0.25)
             delinquencies = st.number_input("Past Delinquencies", 0, 10, 0)
-        with c4:
-            dti = st.slider("Debt-to-Income Ratio", 0.0, 1.0, 0.35, 0.01)
-            utilization = st.slider("Credit Utilization", 0.0, 1.0, 0.60, 0.01)
+            dti = st.slider("Existing Debt-to-Income Ratio", 0.0, 1.0, 0.25, 0.01)
+            utilization = st.slider("Credit Utilization", 0.0, 1.0, 0.50, 0.01)
             lgd = st.slider("Loss Given Default (LGD)", 0.1, 1.0, 0.65, 0.05)
 
-        submitted = st.form_submit_button("Calculate Credit Score", use_container_width=True, type="primary")
+        submitted = st.form_submit_button("Assess Mortgage Affordability & Credit Score", use_container_width=True, type="primary")
 
     if submitted:
+        term_months = term_years * 12
+        bond_instalment = bond_monthly_repayment(loan_amount, interest_rate, term_months)
+        existing_debt = income * dti
+        monthly_surplus = income - existing_debt - bond_instalment
+        total_dti = (existing_debt + bond_instalment) / max(income, 1)
+        ltv = loan_amount / max(property_value, 1)
+
         data = {
             "age": age, "income": income, "loan_amount": loan_amount,
-            "term": term, "emp_years": emp_years, "delinquencies": delinquencies,
+            "term": term_months, "emp_years": emp_years, "delinquencies": delinquencies,
             "dti": dti, "utilization": utilization
         }
         score, prob, input_woe = score_applicant(data)
-        decision, flags = policy_evaluate(data, score)
+        decision, flags = policy_evaluate(data, score, total_dti, monthly_surplus, ltv)
         expected_loss = prob * lgd * loan_amount
 
         st.divider()
@@ -619,18 +639,22 @@ elif menu == "02 · Applicant Scorecard":
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
         r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
 
-        g1, g2 = st.columns([1, 1.4])
+        g1, g2 = st.columns([1, 1.5])
         with g1:
             st.markdown("#### Credit Score Dial")
             draw_score_gauge(score)
         with g2:
-            monthly_instalment = loan_amount / max(term, 1)
-            monthly_surplus = income * (1 - dti) - monthly_instalment
-            st.markdown("#### Affordability & Expected Loss")
-            st.info(f"**Monthly Instalment:** R {monthly_instalment:,.0f} | **Monthly Surplus:** R {monthly_surplus:,.0f}")
-            st.info(f"**Expected Credit Loss (EL = PD × LGD × EAD):** R {expected_loss:,.0f}")
+            st.markdown("#### Mortgage Affordability & Bond Repayment")
+            m1, m2 = st.columns(2)
+            m1.metric("Monthly Bond Instalment (PMT)", f"R {bond_instalment:,.0f}")
+            m2.metric("Net Monthly Surplus", f"R {monthly_surplus:,.0f}")
+            m3, m4 = st.columns(2)
+            m3.metric("Total Debt-to-Income (incl. Bond)", f"{total_dti:.1%}")
+            m4.metric("Loan-to-Value (LTV)", f"{ltv:.1%}")
             if flags:
-                st.warning("**NCA Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
+                st.warning("**NCA / Mortgage Policy Flags:**\n" + "\n".join([f"- {f}" for f in flags]))
+            else:
+                st.success("Affordability check passed. No policy overrides triggered.")
 
         st.divider()
         col_a, col_b = st.columns([1.3, 1])
@@ -671,23 +695,32 @@ elif menu == "02 · Applicant Scorecard":
             for feat, val in top_risk.items():
                 st.markdown(f"- **`{feat.upper()}_RISK`**: Increased default log-odds by `+{val:.2f}`.")
 
-        report_text = f"""SCORELENS CREDIT ASSESSMENT REPORT
-==================================
-Score: {score} / 850
-PD: {prob:.1%}
+        report_text = f"""SCORELENS MORTGAGE & CREDIT ASSESSMENT REPORT
+=============================================
+Credit Score: {score} / 850
+Default Probability: {prob:.1%}
 Expected Loss: R {expected_loss:,.0f}
 Decision: {decision}
-Flags: {', '.join(flags) if flags else 'None'}
+
+Bond & Affordability:
+- Bond Amount: R {loan_amount:,.0f}
+- Property Value: R {property_value:,.0f}
+- Term: {term_years} years @ {interest_rate:.2f}%
+- Monthly Bond Instalment: R {bond_instalment:,.0f}
+- Net Monthly Surplus: R {monthly_surplus:,.0f}
+- Total DTI: {total_dti:.1%}
+- LTV: {ltv:.1%}
+- Policy Flags: {', '.join(flags) if flags else 'None'}
 """
-        st.download_button("📄 Download Credit Assessment Report", report_text, "scorelens_report.txt", "text/plain")
+        st.download_button("📄 Download Mortgage Assessment Report", report_text, "scorelens_mortgage_report.txt", "text/plain")
 
 elif menu == "03 · Portfolio Batch Scorer":
     st.markdown("## Bulk Portfolio Scoring")
     sample_df = pd.DataFrame([{
-        "age": 29, "income": 22000, "loan_amount": 90000, "term": 36,
-        "emp_years": 3, "delinquencies": 0, "dti": 0.28, "utilization": 0.40
+        "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
+        "emp_years": 4, "delinquencies": 0, "dti": 0.25, "utilization": 0.40
     }])
-    st.download_button("Download Sample Input CSV", sample_df.to_csv(index=False).encode("utf-8"), "sample_applicants.csv", "text/csv")
+    st.download_button("Download Sample Input CSV", sample_df.to_csv(index=False).encode("utf-8"), "sample_mortgage_applicants.csv", "text/csv")
 
     uploaded = st.file_uploader("Upload Applicant CSV", type=["csv"])
     if uploaded is not None:
@@ -698,7 +731,7 @@ elif menu == "03 · Portfolio Batch Scorer":
             for _, row in batch_df.iterrows():
                 d = row[required].to_dict()
                 s, p, _ = score_applicant(d)
-                dec, fl = policy_evaluate(d, s)
+                dec, fl = policy_evaluate(d, s, d["dti"], d["income"] * (1 - d["dti"]) - d["loan_amount"]/max(d["term"],1), 0.80)
                 rows.append({**d, "Credit_Score": s, "Default_Prob": round(p, 4), "Decision": dec, "Flags": "; ".join(fl)})
             res_df = pd.DataFrame(rows)
             st.dataframe(res_df, use_container_width=True)
@@ -720,9 +753,9 @@ elif menu == "04 · WoE & IV Matrix":
     st.dataframe(iv_df, use_container_width=True, hide_index=True)
 
 elif menu == "05 · Cutoff & Stress Test":
-    st.markdown("## Approval Cutoff & Macro Stress Simulator")
+    st.markdown("## Approval Cutoff & Interest-Rate Stress Simulator")
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
-    shock = st.slider("Macro Stress Shock: DTI / Rate Increase (%)", 0, 50, 15, 5)
+    shock = st.slider("Interest Rate / Repayment Shock (%)", 0, 50, 15, 5)
 
     approved_mask = test_scores >= cutoff
     base_default = test_probs[approved_mask].mean() if approved_mask.sum() > 0 else 0.0
@@ -757,13 +790,14 @@ elif menu == "06 · PSI Stability Monitor":
     st.caption("PSI < 0.10 Stable | 0.10–0.25 Monitor | > 0.25 Alert")
 
 elif menu == "07 · NCA & Governance":
-    st.markdown("## NCA, POPIA & Governance")
+    st.markdown("## NCA, POPIA & Mortgage Governance")
     st.markdown("""
-    - **Affordability Overrides**: DTI > 45% or 2+ delinquencies trigger mandatory policy flags.
+    - **Affordability**: Real PMT bond repayment formula at adjustable SA interest rates.
+    - **NCA Overrides**: Total DTI > 45%, negative surplus, or 2+ delinquencies trigger mandatory flags.
+    - **LTV Check**: > 90% requires larger deposit / manual review.
     - **Explainability**: Every score provides SHAP-equivalent factor breakdown and adverse action reason codes.
-    - **Privacy (POPIA)**: This demo uses synthetic SA-style data; production deployments must enforce access control and data minimization.
-    - **Monitoring**: PSI tracks score distribution drift across batches.
+    - **Privacy (POPIA)**: Synthetic SA-style data only; no real consumer bureau records.
     """)
 
 st.divider()
-st.caption("ScoreLens · South African Credit Risk Intelligence · Built with WoE + Logistic Regression")
+st.caption("ScoreLens · South African Mortgage & Credit Risk Intelligence · Built with WoE + Logistic Regression")
