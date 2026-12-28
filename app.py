@@ -9,9 +9,7 @@ import matplotlib.pyplot as plt
 
 st.set_page_config(page_title="Credit Scorecard", layout="wide")
 
-# ---------------------------------------------------------
-# 1. Generate realistic synthetic credit data & train model
-# ---------------------------------------------------------
+
 @st.cache_resource
 def train_scorecard():
     np.random.seed(42)
@@ -25,7 +23,6 @@ def train_scorecard():
     dti = np.random.uniform(0.05, 0.85, n)
     utilization = np.random.uniform(0.0, 1.0, n)
 
-    # Synthetic default logic
     logit = (
         -2.0
         + 0.4 * (dti - 0.4)
@@ -40,9 +37,15 @@ def train_scorecard():
     default = (np.random.rand(n) < prob).astype(int)
 
     df = pd.DataFrame({
-        "age": age, "income": income, "loan_amount": loan_amount,
-        "term": term, "emp_years": emp_years, "delinquencies": delinquencies,
-        "dti": dti, "utilization": utilization, "default": default
+        "age": age,
+        "income": income,
+        "loan_amount": loan_amount,
+        "term": term,
+        "emp_years": emp_years,
+        "delinquencies": delinquencies,
+        "dti": dti,
+        "utilization": utilization,
+        "default": default,
     })
 
     X = df.drop("default", axis=1)
@@ -52,20 +55,19 @@ def train_scorecard():
         X, y, test_size=0.2, stratify=y, random_state=42
     )
 
-    # Simple WoE-like quantile binning for demonstration
     binning_rules = {}
     X_train_woe = pd.DataFrame(index=X_train.index)
     X_test_woe = pd.DataFrame(index=X_test.index)
 
+    total_good = (y_train == 0).sum()
+    total_bad = (y_train == 1).sum()
+
     for col in X.columns:
-        bins = pd.qcut(X_train[col], q=5, duplicates='drop', retbins=True)[1]
+        bins = pd.qcut(X_train[col], q=5, duplicates="drop", retbins=True)[1]
         train_bin = pd.cut(X_train[col], bins=bins, include_lowest=True)
         test_bin = pd.cut(X_test[col], bins=bins, include_lowest=True)
 
         woe_map = {}
-        total_good = (y_train == 0).sum()
-        total_bad = (y_train == 1).sum()
-
         for b in train_bin.cat.categories:
             mask = train_bin == b
             good = ((y_train == 0) & mask).sum()
@@ -75,7 +77,7 @@ def train_scorecard():
             else:
                 woe_map[b] = 0.0
 
-             X_train_woe[col] = train_bin.map(woe_map).astype(float)
+        X_train_woe[col] = train_bin.map(woe_map).astype(float)
         X_test_woe[col] = test_bin.map(woe_map).astype(float)
         binning_rules[col] = {"bins": bins, "woe_map": woe_map}
 
@@ -86,22 +88,16 @@ def train_scorecard():
     lr.fit(X_train_woe, y_train)
 
     y_prob = lr.predict_proba(X_test_woe)[:, 1]
-    
     auc = roc_auc_score(y_test, y_prob)
 
     return lr, binning_rules, auc, X_train_woe
 
+
 lr, binning_rules, auc, background_woe = train_scorecard()
 
-# ---------------------------------------------------------
-# 2. UI Header
-# ---------------------------------------------------------
 st.title("Credit Default Scorecard")
 st.caption("WoE + Logistic Regression | Explainable Credit Risk Assessment")
 
-# ---------------------------------------------------------
-# 3. Input Form
-# ---------------------------------------------------------
 with st.form("applicant_form"):
     col1, col2 = st.columns(2)
     with col1:
@@ -117,14 +113,16 @@ with st.form("applicant_form"):
 
     submitted = st.form_submit_button("Calculate Score")
 
-# ---------------------------------------------------------
-# 4. Prediction & SHAP Explanation
-# ---------------------------------------------------------
 if submitted:
     input_df = pd.DataFrame([{
-        "age": age, "income": income, "loan_amount": loan_amount,
-        "term": term, "emp_years": emp_years, "delinquencies": delinquencies,
-        "dti": dti, "utilization": utilization
+        "age": age,
+        "income": income,
+        "loan_amount": loan_amount,
+        "term": term,
+        "emp_years": emp_years,
+        "delinquencies": delinquencies,
+        "dti": dti,
+        "utilization": utilization,
     }])
 
     input_woe = pd.DataFrame(index=[0])
@@ -133,6 +131,8 @@ if submitted:
         wmap = binning_rules[col]["woe_map"]
         bin_label = pd.cut(input_df[col], bins=bins, include_lowest=True).iloc[0]
         input_woe[col] = wmap.get(bin_label, 0.0)
+
+    input_woe = input_woe.fillna(0.0).astype(float)
 
     prob = lr.predict_proba(input_woe)[0, 1]
     score = int(600 - 50 * np.log(max(prob, 1e-6) / max(1 - prob, 1e-6)))
