@@ -4,7 +4,6 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_auc_score
-import shap
 import matplotlib.pyplot as plt
 
 st.set_page_config(page_title="Credit Scorecard", layout="wide")
@@ -145,8 +144,7 @@ if submitted:
     risk = "Low" if prob < 0.2 else ("Medium" if prob < 0.5 else "High")
     c3.metric("Risk Level", risk)
 
-        st.subheader("Why this score? (Factor Breakdown)")
-    # Exact linear SHAP values: coef * (x - mean)
+    st.subheader("Why this score? (Factor Breakdown)")
     coefs = lr.coef_[0]
     x_val = input_woe.iloc[0].values
     x_mean = background_woe.mean().values
