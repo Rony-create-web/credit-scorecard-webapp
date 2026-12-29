@@ -16,7 +16,7 @@ import json
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | SA Mortgage, Shared Value & Quant Risk Engine",
+    page_title="ScoreLens | SA Mortgage, IFRS 9 & Quant Risk Engine",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -131,7 +131,7 @@ def train_scorecard():
     auc = roc_auc_score(y_test, y_prob)
     gini = 2 * auc - 1
 
-    # Bootstrap 95% CI for AUC (200 resamples)
+    # Bootstrap 95% CI for AUC
     rng_boot = np.random.default_rng(123)
     boot_aucs = []
     y_test_arr = y_test.values
@@ -278,6 +278,135 @@ def train_scorecard():
 ) = train_scorecard()
 
 
+# ---------------------------------------------------------
+# 2B. IFRS 9 MULTISTATE MARKOV & SURVIVAL ENGINE (CACHED)
+# ---------------------------------------------------------
+@st.cache_resource
+def run_markov_panel():
+    rng = np.random.default_rng(2026)
+    n_loans = 5000
+    horizon = 60
+
+    score_band = rng.choice(["<580", "580-649", "650-719", "720+"], size=n_loans, p=[0.18, 0.25, 0.30, 0.27])
+    vintage = rng.choice([2021, 2022, 2023, 2024], size=n_loans, p=[0.20, 0.25, 0.30, 0.25])
+    ead = rng.normal(1_200_000, 400_000, n_loans).clip(300_000, 3_000_000)
+    lgd = rng.uniform(0.45, 0.75, n_loans)
+    eir = 0.115
+
+    base_transition = {
+        "<580":    {"p_12": 0.055, "p_13": 0.025, "p_14": 0.020},
+        "580-649": {"p_12": 0.030, "p_13": 0.010, "p_14": 0.025},
+        "650-719": {"p_12": 0.015, "p_13": 0.004, "p_14": 0.030},
+        "720+":    {"p_12": 0.006, "p_13": 0.001, "p_14": 0.035},
+    }
+
+    states_panel = np.zeros((n_loans, horizon), dtype=int)
+    counts = np.zeros((4, 4), dtype=int)
+
+    for i in range(n_loans):
+        state = 0
+        bp = base_transition[score_band[i]]
+        for t in range(horizon):
+            states_panel[i, t] = state
+            if state == 3 or state == 2:
+                continue
+
+            if state == 0:
+                r = rng.random()
+                if r < bp["p_13"]: new_state = 2
+                elif r < bp["p_13"] + bp["p_12"]: new_state = 1
+                elif r < bp["p_13"] + bp["p_12"] + bp["p_14"]: new_state = 3
+                else: new_state = 0
+            elif state == 1:
+                r = rng.random()
+                if r < 0.35: new_state = 0
+                elif r < 0.50: new_state = 2
+                else: new_state = 1
+            else:
+                new_state = state
+
+            counts[state, new_state] += 1
+            state = new_state
+
+    trans_matrix = np.zeros((4, 4))
+    for s in range(4):
+        row_sum = counts[s].sum()
+        if row_sum > 0:
+            trans_matrix[s] = counts[s] / row_sum
+    trans_matrix[2] = [0, 0, 1, 0]
+    trans_matrix[3] = [0, 0, 0, 1]
+
+    term_struct = []
+    for band in ["<580", "580-649", "650-719", "720+"]:
+        idx = np.where(score_band == band)[0]
+        if len(idx) == 0: continue
+        sub = states_panel[idx]
+        for t in range(horizon):
+            cum_def = (sub[:, :t+1] == 2).any(axis=1).mean()
+            term_struct.append({"ScoreBand": band, "Month": t+1, "CumDefault %": round(cum_def*100, 3)})
+    term_df = pd.DataFrame(term_struct)
+
+    vintage_df_list = []
+    for v in sorted(np.unique(vintage)):
+        idx = np.where(vintage == v)[0]
+        sub = states_panel[idx]
+        for t in range(horizon):
+            cum_def = (sub[:, :t+1] == 2).any(axis=1).mean()
+            vintage_df_list.append({"Vintage": v, "Month": t+1, "CumDefault %": round(cum_def*100, 3)})
+    vintage_term_df = pd.DataFrame(vintage_df_list)
+
+    snapshot = states_panel[:, 11]
+    s1_mask = snapshot == 0
+    s2_mask = snapshot == 1
+    s3_mask = snapshot == 2
+
+    pd_12m = term_df[term_df["Month"] == 12].set_index("ScoreBand")["CumDefault %"].mean() / 100
+    pd_lifetime = term_df[term_df["Month"] == 60].set_index("ScoreBand")["CumDefault %"].mean() / 100
+
+    def discounted_ecl(pd_val, lgd_arr, ead_arr, months):
+        t = np.arange(1, months + 1)
+        disc = (1 + eir / 12) ** t
+        avg_disc = np.mean(1 / disc)
+        return np.sum(pd_val * lgd_arr * ead_arr * avg_disc)
+
+    ecl_stage1 = discounted_ecl(pd_12m, lgd[s1_mask], ead[s1_mask], 12) if s1_mask.sum() > 0 else 0
+    ecl_stage2 = discounted_ecl(pd_lifetime, lgd[s2_mask], ead[s2_mask], 60) if s2_mask.sum() > 0 else 0
+    ecl_stage3 = np.sum(lgd[s3_mask] * ead[s3_mask]) if s3_mask.sum() > 0 else 0
+
+    hazard_rows = []
+    for band in ["<580", "580-649", "650-719", "720+"]:
+        idx = np.where(score_band == band)[0]
+        if len(idx) == 0: continue
+        sub = states_panel[idx]
+        for t in range(1, horizon):
+            at_risk = (sub[:, t-1] != 2).sum()
+            defaults = ((sub[:, t-1] != 2) & (sub[:, t] == 2)).sum()
+            hazard = defaults / max(at_risk, 1)
+            hazard_rows.append({"ScoreBand": band, "Month": t, "Monthly Hazard %": round(hazard*100, 4)})
+    hazard_df_markov = pd.DataFrame(hazard_rows)
+
+    stage_counts = {
+        "Stage 1 (Performing)": int(s1_mask.sum()),
+        "Stage 2 (SICR / Delinquent)": int(s2_mask.sum()),
+        "Stage 3 (Default / Impaired)": int(s3_mask.sum()),
+    }
+
+    return trans_matrix, term_df, vintage_term_df, hazard_df_markov, stage_counts, ecl_stage1, ecl_stage2, ecl_stage3, eir
+
+
+(
+    markov_trans,
+    term_struct_df,
+    vintage_term_df,
+    hazard_markov_df,
+    stage_counts,
+    ecl_stage1,
+    ecl_stage2,
+    ecl_stage3,
+    markov_eir
+) = run_markov_panel()
+
+
 def score_applicant(input_dict):
     input_df = pd.DataFrame([input_dict])
     input_woe = pd.DataFrame(index=[0])
@@ -353,8 +482,62 @@ def draw_score_gauge(score):
     st.pyplot(fig)
 
 
+def render_module_transition_logo(module_key):
+    """Animated ScoreLens SL logo overlay shown briefly when switching modules."""
+    st.markdown(f"""
+<style>
+    @keyframes moduleFadeOut {{
+        0%   {{ opacity: 1; visibility: visible; }}
+        70%  {{ opacity: 1; visibility: visible; }}
+        100% {{ opacity: 0; visibility: hidden; }}
+    }}
+    #module-transition-logo-{module_key} {{
+        position: fixed;
+        inset: 0;
+        z-index: 999998;
+        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        animation: moduleFadeOut 0.75s ease-in-out forwards;
+        pointer-events: none;
+    }}
+    #module-transition-logo-{module_key} .mod-logo-ring {{
+        animation: pulseGlow 1.2s infinite ease-in-out;
+        filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.65));
+    }}
+    #module-transition-logo-{module_key} .mod-title {{
+        font-size: 1.8rem; font-weight: 900; letter-spacing: 5px;
+        color: #F8FAFC; margin-top: 12px;
+    }}
+    #module-transition-logo-{module_key} .mod-sub {{
+        font-size: 0.8rem; letter-spacing: 2px; color: #10B981; font-weight: 700; margin-top: 4px;
+    }}
+</style>
+<div id="module-transition-logo-{module_key}">
+    <div class="mod-logo-ring">
+        <svg width="88" height="88" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="modGrad{module_key}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#0D9488"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#modGrad{module_key})" stroke-width="3"/>
+          <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+        </svg>
+    </div>
+    <div class="mod-title">SCORELENS</div>
+    <div class="mod-sub">LOADING MODULE...</div>
+</div>
+""", unsafe_allow_html=True)
+
+
 # ---------------------------------------------------------
-# 4. CSS + ANIMATED BACKGROUND + SPLASH (IMPROVED CONTRAST)
+# 4. CSS + ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -459,6 +642,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# Initial splash logo animation
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -471,16 +655,16 @@ st.markdown("""
 </svg>
 </div>
 <div class="splash-title">SCORELENS</div>
-<div class="splash-sub">QUANT MORTGAGE & SHARED VALUE ENGINE</div>
+<div class="splash-sub">QUANT MORTGAGE & IFRS 9 RISK ENGINE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-✓ Bootstrap AUC CI &nbsp;·&nbsp; ✓ Hosmer-Lemeshow &nbsp;·&nbsp; ✓ Monte Carlo VaR
+✓ IFRS 9 Multistate &nbsp;·&nbsp; ✓ Monte Carlo VaR &nbsp;·&nbsp; ✓ Vintage MOB Curves
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR
+# 5. SIDEBAR (REORDERED: MOST IMPORTANT -> LEAST)
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -489,11 +673,12 @@ with st.sidebar:
         [
             "01 · Credit Intelligence",
             "02 · Mortgage & Shared Value Scorecard",
-            "03 · Portfolio Batch Scorer",
-            "04 · WoE, IV & Quant Diagnostics",
-            "05 · Cutoff, Profit & Stress Test",
+            "03 · IFRS 9 Term-Structure & Multistate Engine",
+            "04 · Cutoff, Profit & Stress Test",
+            "05 · WoE, IV & Quant Diagnostics",
             "06 · PSI, EWS & Hazard Monitor",
-            "07 · Fairness, Math Model Card & API"
+            "07 · Portfolio Batch Scorer",
+            "08 · Fairness, Math Model Card & API"
         ],
         label_visibility="collapsed"
     )
@@ -506,6 +691,10 @@ with st.sidebar:
     st.metric("Brier Score", f"{brier:.3f}")
     st.metric("McFadden Pseudo-R²", f"{pseudo_r2:.3f}")
     st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
+
+# Module switch animation: unique key per module so overlay re-triggers
+module_key = menu.split("·")[0].strip().replace(" ", "_")
+render_module_transition_logo(module_key)
 
 # ---------------------------------------------------------
 # 6. HEADER
@@ -522,10 +711,10 @@ st.markdown("""
 </svg>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">QUANT MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
+<div class="brand-sub">QUANT MORTGAGE, IFRS 9 & SHARED VALUE INTELLIGENCE</div>
 </div>
 </div>
-<div class="brand-right">Vitality-Style Incentives · Wald Diagnostics · NCA/POPIA</div>
+<div class="brand-right">IFRS 9 Multistate · Vitality Pricing · NCA/POPIA</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -537,8 +726,8 @@ if menu == "01 · Credit Intelligence":
 <div class="hero-box">
 <div class="hero-title">South African Mortgage & Credit Intelligence</div>
 <div class="hero-text">
-ScoreLens helps home-loan underwriters and banks evaluate bond affordability, price risk dynamically,
-optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
+ScoreLens helps home-loan underwriters and banks evaluate bond affordability, IFRS 9 term-structure risk,
+price risk dynamically, optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -555,14 +744,12 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     qp = np.maximum(qp / qp.sum(), 0.0001)
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
-    # 1. TOP KPI ROW
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
-    # 2. SECOND: "WHAT YOUR BOND SCORECARD ISN'T TELLING YOU"
     st.write("")
     st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
@@ -573,7 +760,6 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     with c3:
         st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
-    # 3. MODEL VALIDATION SUMMARY
     st.divider()
     st.markdown("### Model Validation Summary")
     v1, v2, v3, v4, v5, v6, v7 = st.columns(7)
@@ -585,7 +771,9 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     v6.metric("PSI", f"{live_psi:.3f}")
     v7.metric("H-L p-val", f"{hl_pval:.3f}")
 
-    # 4. DOWNLOAD FULL VALIDATION PACK
+    total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
+    st.caption(f"IFRS 9 Stage 3 Exposure: {stage_counts['Stage 3 (Default / Impaired)']:,} loans | Total IFRS 9 ECL Provision: R {total_ecl:,.0f}")
+
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
 ROC-AUC: {auc:.4f} (95% Bootstrap CI: {auc_ci_low:.4f} – {auc_ci_high:.4f})
@@ -598,22 +786,10 @@ Hosmer-Lemeshow p-value: {hl_pval:.4f}
 Portfolio PSI: {live_psi:.4f}
 Approval Rate @ 620: {live_approval:.1f}%
 Bad Debt Avoided: {bad_avoided:.1f}%
-
-MATHEMATICAL CORE
-- WoE_i = ln(%Good_i / %Bad_i)
-- PD = 1 / (1 + exp(-(beta_0 + sum(beta_j * WoE_j))))
-- Score = 600 - 50 * ln(PD / (1 - PD))  [300–850 scale]
-- PMT = P * r*(1+r)^n / ((1+r)^n - 1)
-- EL = PD * LGD * EAD
-- RAROC = Net Expected Profit / Capital Held
-
-LIMITATIONS & COMPLIANCE
-- Synthetic SA mortgage/retail data (real bureau data protected under NCA/POPIA)
-- Illustrative score scaling and pricing margins
+IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
 
-    # 5. SCORE-TO-RATING MATRIX
     st.divider()
     st.markdown("### Internal Score-to-Rating Scale (AAA to D)")
     rating_df = pd.DataFrame([
@@ -625,7 +801,6 @@ LIMITATIONS & COMPLIANCE
     ])
     st.dataframe(rating_df, use_container_width=True, hide_index=True)
 
-    # 6. MACRO STRESS TEST
     st.divider()
     st.markdown("### Macro Stress Test — SA Interest Rate Shock")
     rate_shock_bps = st.slider("SA Repo / Prime Rate Shock (bps)", 0, 400, 100, 25)
@@ -636,11 +811,10 @@ LIMITATIONS & COMPLIANCE
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
-    # 7. CORE CAPABILITIES
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Margin</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile"><div class="cap-label">IFRS 9 Engine</div><div class="cap-val">Multistate Markov + ECL</div></div>', unsafe_allow_html=True)
     f2.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
     f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
     f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
@@ -798,171 +972,112 @@ Flags: {', '.join(flags) if flags else 'None'}
         st.download_button("📄 Download Shared Value Quant Report", report_text, "scorelens_quant_shared_value_report.txt", "text/plain")
 
 # =========================================================
-# 03 · PORTFOLIO BATCH SCORER
+# 03 · IFRS 9 TERM-STRUCTURE & MULTISTATE ENGINE
 # =========================================================
-elif menu == "03 · Portfolio Batch Scorer":
-    st.markdown("## Bulk Portfolio Scoring & Concentration Risk Pack")
-    sample_df = pd.DataFrame([{
-        "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
-        "emp_years": 4, "delinquencies": 0, "dti": 0.25, "utilization": 0.40
-    }, {
-        "age": 44, "income": 18000, "loan_amount": 1800000, "term": 240,
-        "emp_years": 1, "delinquencies": 2, "dti": 0.52, "utilization": 0.88
-    }])
-    st.download_button("Download Sample Input CSV", sample_df.to_csv(index=False).encode("utf-8"), "sample_mortgage_applicants.csv", "text/csv")
-    uploaded = st.file_uploader("Upload Applicant CSV", type=["csv"])
+elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
+    st.markdown("## IFRS 9 Multistate Markov & Default Term-Structure Engine")
+    st.caption("Simulated 5,000-loan SA mortgage panel (60 months): Performing (0) → Delinquent (1) → Default (2) / Settled (3).")
 
-    if uploaded is not None:
-        batch_df = pd.read_csv(uploaded)
-        required = ["age", "income", "loan_amount", "term", "emp_years", "delinquencies", "dti", "utilization"]
-        if all(c in batch_df.columns for c in required):
-            rows = []
-            for _, row in batch_df.iterrows():
-                d = row[required].to_dict()
-                s, p, _ = score_applicant(d)
-                rate, margin, _ = risk_based_rate(s, 11.5, "None")
-                instal = bond_monthly_repayment(d["loan_amount"], rate, d["term"])
-                surplus = d["income"] * (1 - d["dti"]) - instal
-                t_dti = (d["income"] * d["dti"] + instal) / max(d["income"], 1)
-                dec, fl = policy_evaluate(d, s, t_dti, surplus, 0.80)
-                el = p * 0.65 * d["loan_amount"]
-                rows.append({
-                    **d,
-                    "Credit_Score": s,
-                    "Default_Prob": round(p, 4),
-                    "Recommended_Rate": f"{rate:.2f}%",
-                    "Decision": dec,
-                    "Expected_Loss_R": round(el, 0),
-                    "Flags": "; ".join(fl)
-                })
-            res_df = pd.DataFrame(rows)
+    st.subheader("1. Monthly Transition Matrix (Markov Chain)")
+    states_labels = ["Performing (0)", "Delinquent (1)", "Default (2)", "Settled (3)"]
+    trans_df = pd.DataFrame(np.round(markov_trans, 4), index=states_labels, columns=states_labels)
+    st.dataframe(trans_df, use_container_width=True)
 
-            st.subheader("Portfolio Funnel & Expected Loss Summary")
-            f1, f2, f3, f4 = st.columns(4)
-            approval_rate_batch = (res_df["Decision"] == "APPROVE").mean() * 100
-            total_ead_batch = res_df["loan_amount"].sum()
-            total_el_batch = res_df["Expected_Loss_R"].sum()
-            ul_proxy = res_df["Expected_Loss_R"].std() * 2.33
-            f1.metric("Batch Approval Rate", f"{approval_rate_batch:.1f}%")
-            f2.metric("Total EAD (R)", f"R {total_ead_batch:,.0f}")
-            f3.metric("Total Expected Loss (R)", f"R {total_el_batch:,.0f}")
-            f4.metric("Unexpected Loss Proxy (99% UL)", f"R {ul_proxy:,.0f}")
+    fig_tm, ax_tm = plt.subplots(figsize=(6, 4))
+    fig_tm.patch.set_facecolor('#1C2541')
+    ax_tm.set_facecolor('#1C2541')
+    ax_tm.imshow(markov_trans, cmap="YlGnBu", vmin=0, vmax=1)
+    ax_tm.set_xticks(range(4)); ax_tm.set_xticklabels(states_labels, rotation=25, color="#E2E8F0", fontsize=8)
+    ax_tm.set_yticks(range(4)); ax_tm.set_yticklabels(states_labels, color="#E2E8F0", fontsize=8)
+    for i in range(4):
+        for j in range(4):
+            ax_tm.text(j, i, f"{markov_trans[i,j]:.3f}", ha="center", va="center",
+                       color="#0B132B" if markov_trans[i,j] > 0.5 else "#F8FAFC", fontsize=8)
+    st.pyplot(fig_tm)
 
-            c_d1, c_d2 = st.columns([1, 1.4])
-            with c_d1:
-                dec_counts = res_df["Decision"].value_counts()
-                fig_d, ax_d = plt.subplots(figsize=(4.5, 3.2))
-                fig_d.patch.set_facecolor('#1C2541')
-                ax_d.set_facecolor('#1C2541')
-                colors_d = {"APPROVE": "#10B981", "MANUAL REVIEW": "#F59E0B", "DECLINE": "#EF4444"}
-                ax_d.pie(dec_counts.values, labels=dec_counts.index, autopct="%1.1f%%",
-                         colors=[colors_d.get(x, "#64748B") for x in dec_counts.index],
-                         textprops={"color": "#E2E8F0"})
-                ax_d.set_title("Decision Funnel", color="#F8FAFC")
-                st.pyplot(fig_d)
+    st.subheader("2. Cumulative Default Term-Structure by Score Band (Months 1–60)")
+    fig_ts, ax_ts = plt.subplots(figsize=(8, 3.4))
+    fig_ts.patch.set_facecolor('#1C2541')
+    ax_ts.set_facecolor('#1C2541')
+    for band in ["<580", "580-649", "650-719", "720+"]:
+        sub = term_struct_df[term_struct_df["ScoreBand"] == band]
+        if len(sub) > 0:
+            ax_ts.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3, label=band)
+    ax_ts.set_xlabel("Months on Book", color="#E2E8F0")
+    ax_ts.set_ylabel("Cumulative Default %", color="#E2E8F0")
+    ax_ts.tick_params(colors="#E2E8F0")
+    ax_ts.legend()
+    st.pyplot(fig_ts)
 
-            with c_d2:
-                st.markdown("**Top 10 Highest-Risk Exposures (Manual Underwriting Review)**")
-                top_risk_df = res_df.sort_values("Default_Prob", ascending=False).head(10)
-                st.dataframe(top_risk_df[["age", "income", "loan_amount", "dti", "utilization", "Credit_Score", "Default_Prob", "Decision"]], use_container_width=True, hide_index=True)
+    st.subheader("3. Vintage Default Term-Structure (Cohort Curves)")
+    fig_v, ax_v = plt.subplots(figsize=(8, 3.4))
+    fig_v.patch.set_facecolor('#1C2541')
+    ax_v.set_facecolor('#1C2541')
+    for v in sorted(vintage_term_df["Vintage"].unique()):
+        sub = vintage_term_df[vintage_term_df["Vintage"] == v]
+        ax_v.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3, label=str(v))
+    ax_v.set_xlabel("Months on Book", color="#E2E8F0")
+    ax_v.set_ylabel("Cumulative Default %", color="#E2E8F0")
+    ax_v.tick_params(colors="#E2E8F0")
+    ax_v.legend(title="Vintage")
+    st.pyplot(fig_v)
 
-            st.subheader("Full Scored Portfolio")
-            st.dataframe(res_df, use_container_width=True)
-            st.download_button("Download Scored CSV with EL & Rates", res_df.to_csv(index=False).encode("utf-8"), "scorelens_portfolio_results.csv", "text/csv")
-        else:
-            st.error("CSV missing required columns.")
+    st.subheader("4. IFRS 9 Staging & Expected Credit Loss (ECL in Rand)")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Stage 1 Loans (Performing)", f"{stage_counts['Stage 1 (Performing)']:,}")
+    c2.metric("Stage 2 Loans (SICR)", f"{stage_counts['Stage 2 (SICR / Delinquent)']:,}")
+    c3.metric("Stage 3 Loans (Default)", f"{stage_counts['Stage 3 (Default / Impaired)']:,}")
 
-# =========================================================
-# 04 · WOE, IV & QUANT DIAGNOSTICS
-# =========================================================
-elif menu == "04 · WoE, IV & Quant Diagnostics":
-    st.markdown("## WoE, IV & Quantitative Model Diagnostics")
+    e1, e2, e3 = st.columns(3)
+    e1.metric("Stage 1 ECL (12m)", f"R {ecl_stage1:,.0f}")
+    e2.metric("Stage 2 ECL (Lifetime)", f"R {ecl_stage2:,.0f}")
+    e3.metric("Stage 3 ECL (Impaired)", f"R {ecl_stage3:,.0f}")
 
-    st.subheader("1. Information Value (IV) Matrix")
-    iv_df = pd.DataFrame({
-        "Feature": list(iv_summary.keys()),
-        "Information Value (IV)": [round(v, 4) for v in iv_summary.values()]
-    }).sort_values("Information Value (IV)", ascending=False)
-    def iv_rating(iv):
-        if iv < 0.02: return "Unpredictive"
-        elif iv < 0.10: return "Weak"
-        elif iv < 0.30: return "Medium"
-        elif iv < 0.50: return "Strong"
-        else: return "Suspicious"
-    iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
-    st.dataframe(iv_df, use_container_width=True, hide_index=True)
+    total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
+    st.success(f"**Total IFRS 9 ECL Provision (discounted at EIR {markov_eir:.1%}): R {total_ecl:,.0f}**")
 
-    st.subheader("2. WoE Binning Detail Table")
-    st.dataframe(woe_detail_df, use_container_width=True, hide_index=True)
+    st.subheader("5. Monthly Hazard Rate Curve (Survival Analysis Proxy)")
+    fig_h, ax_h = plt.subplots(figsize=(8, 3.4))
+    fig_h.patch.set_facecolor('#1C2541')
+    ax_h.set_facecolor('#1C2541')
+    for band in ["<580", "580-649", "650-719", "720+"]:
+        sub = hazard_markov_df[hazard_markov_df["ScoreBand"] == band]
+        if len(sub) > 0:
+            ax_h.plot(sub["Month"], sub["Monthly Hazard %"], label=band)
+    ax_h.set_xlabel("Month", color="#E2E8F0")
+    ax_h.set_ylabel("Monthly Hazard Rate %", color="#E2E8F0")
+    ax_h.tick_params(colors="#E2E8F0")
+    ax_h.legend()
+    st.pyplot(fig_h)
 
-    st.subheader("3. Logistic Regression Wald Inference & Multicollinearity (VIF)")
-    c_w1, c_w2 = st.columns([2, 1])
-    with c_w1:
-        st.dataframe(coef_table, use_container_width=True, hide_index=True)
-    with c_w2:
-        st.dataframe(vif_df, use_container_width=True, hide_index=True)
-        st.caption("VIF > 5 indicates multicollinearity concern.")
+    st.subheader("6. Download IFRS 9 Term-Structure & ECL Report")
+    ifrs_report = f"""SCORELENS IFRS 9 MULTISTATE & ECL REPORT
+========================================
+Simulated Portfolio: 5,000 SA Mortgages | Horizon: 60 months
 
-    st.subheader("4. Discrimination, Fit & Calibration Diagnostics")
-    d1, d2, d3, d4, d5, d6 = st.columns(6)
-    d1.metric("Brier Score", f"{brier:.4f}")
-    d2.metric("Log-Loss", f"{logloss:.4f}")
-    d3.metric("McFadden R²", f"{pseudo_r2:.3f}")
-    d4.metric("Hosmer-Lemeshow p", f"{hl_pval:.3f}")
-    d5.metric("Precision", f"{precision:.3f}")
-    d6.metric("Recall / F1", f"{recall:.2f} / {f1:.2f}")
+Monthly Transition Matrix (rows = from, cols = to):
+{trans_df.to_string()}
 
-    st.markdown("#### Confusion Matrix @ 0.5 Threshold")
-    cm_df = pd.DataFrame(cm, index=["Actual Good (0)", "Actual Bad (1)"], columns=["Pred Good (0)", "Pred Bad (1)"])
-    st.dataframe(cm_df)
+IFRS 9 Staging Counts (Month 12 snapshot):
+- Stage 1 (Performing): {stage_counts['Stage 1 (Performing)']:,}
+- Stage 2 (SICR / Delinquent): {stage_counts['Stage 2 (SICR / Delinquent)']:,}
+- Stage 3 (Default / Impaired): {stage_counts['Stage 3 (Default / Impaired)']:,}
 
-    st.subheader("5. ROC Curve, PR Curve, Calibration Curve & Lift Chart")
-    c_roc, c_pr = st.columns(2)
-    with c_roc:
-        fpr, tpr, _ = roc_curve(y_test, test_probs)
-        fig_roc, ax_roc = plt.subplots(figsize=(5, 3.2))
-        fig_roc.patch.set_facecolor('#1C2541')
-        ax_roc.set_facecolor('#1C2541')
-        ax_roc.plot(fpr, tpr, color="#10B981", linewidth=2, label=f"AUC = {auc:.3f}")
-        ax_roc.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8")
-        ax_roc.set_xlabel("False Positive Rate", color="#E2E8F0")
-        ax_roc.set_ylabel("True Positive Rate", color="#E2E8F0")
-        ax_roc.tick_params(colors="#E2E8F0")
-        ax_roc.legend()
-        st.pyplot(fig_roc)
+Expected Credit Loss (discounted at EIR = {markov_eir:.1%}):
+- Stage 1 ECL (12-month): R {ecl_stage1:,.0f}
+- Stage 2 ECL (Lifetime): R {ecl_stage2:,.0f}
+- Stage 3 ECL (Impaired): R {ecl_stage3:,.0f}
+- Total IFRS 9 ECL Provision: R {total_ecl:,.0f}
 
-    with c_pr:
-        prec_c, rec_c, _ = precision_recall_curve(y_test, test_probs)
-        fig_pr, ax_pr = plt.subplots(figsize=(5, 3.2))
-        fig_pr.patch.set_facecolor('#1C2541')
-        ax_pr.set_facecolor('#1C2541')
-        ax_pr.plot(rec_c, prec_c, color="#38BDF8", linewidth=2)
-        ax_pr.set_xlabel("Recall", color="#E2E8F0")
-        ax_pr.set_ylabel("Precision", color="#E2E8F0")
-        ax_pr.tick_params(colors="#E2E8F0")
-        st.pyplot(fig_pr)
-
-    c_cal, c_lift = st.columns(2)
-    with c_cal:
-        fig_cal, ax_cal = plt.subplots(figsize=(5, 3.2))
-        fig_cal.patch.set_facecolor('#1C2541')
-        ax_cal.set_facecolor('#1C2541')
-        ax_cal.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", label="Perfect Calibration")
-        ax_cal.plot(cal_summary["Predicted_PD"], cal_summary["Actual_Default"], marker="o", color="#10B981", label="Model")
-        ax_cal.set_xlabel("Predicted PD", color="#E2E8F0")
-        ax_cal.set_ylabel("Actual Default Rate", color="#E2E8F0")
-        ax_cal.tick_params(colors="#E2E8F0")
-        ax_cal.legend()
-        st.pyplot(fig_cal)
-
-    with c_lift:
-        st.markdown("**Decile Lift / Gain Table**")
-        st.dataframe(lift_df.reset_index(), use_container_width=True, hide_index=True)
+Term-Structure of Default (Sample):
+{term_struct_df[term_struct_df['Month'].isin([12, 24, 36, 48, 60])].to_string(index=False)}
+"""
+    st.download_button("📄 Download IFRS 9 ECL Report (.txt)", ifrs_report, "scorelens_ifrs9_ecl_report.txt", "text/plain")
 
 # =========================================================
-# 05 · CUTOFF, PROFIT & STRESS TEST
+# 04 · CUTOFF, PROFIT & STRESS TEST
 # =========================================================
-elif menu == "05 · Cutoff, Profit & Stress Test":
+elif menu == "04 · Cutoff, Profit & Stress Test":
     st.markdown("## Cutoff Optimisation, Profit Curves, Stress Scenarios & Monte Carlo VaR")
     st.latex(r"\max_{c} \sum_{i: S_i \ge c} \left( EAD_i \cdot r \cdot T - PD_i \cdot LGD_i \cdot EAD_i \right)")
     st.caption("Objective: choose score cutoff c maximising expected portfolio profit.")
@@ -1084,6 +1199,93 @@ elif menu == "05 · Cutoff, Profit & Stress Test":
         st.pyplot(fig_mc)
 
 # =========================================================
+# 05 · WOE, IV & QUANT DIAGNOSTICS
+# =========================================================
+elif menu == "05 · WoE, IV & Quant Diagnostics":
+    st.markdown("## WoE, IV & Quantitative Model Diagnostics")
+
+    st.subheader("1. Information Value (IV) Matrix")
+    iv_df = pd.DataFrame({
+        "Feature": list(iv_summary.keys()),
+        "Information Value (IV)": [round(v, 4) for v in iv_summary.values()]
+    }).sort_values("Information Value (IV)", ascending=False)
+    def iv_rating(iv):
+        if iv < 0.02: return "Unpredictive"
+        elif iv < 0.10: return "Weak"
+        elif iv < 0.30: return "Medium"
+        elif iv < 0.50: return "Strong"
+        else: return "Suspicious"
+    iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
+    st.dataframe(iv_df, use_container_width=True, hide_index=True)
+
+    st.subheader("2. WoE Binning Detail Table")
+    st.dataframe(woe_detail_df, use_container_width=True, hide_index=True)
+
+    st.subheader("3. Logistic Regression Wald Inference & Multicollinearity (VIF)")
+    c_w1, c_w2 = st.columns([2, 1])
+    with c_w1:
+        st.dataframe(coef_table, use_container_width=True, hide_index=True)
+    with c_w2:
+        st.dataframe(vif_df, use_container_width=True, hide_index=True)
+        st.caption("VIF > 5 indicates multicollinearity concern.")
+
+    st.subheader("4. Discrimination, Fit & Calibration Diagnostics")
+    d1, d2, d3, d4, d5, d6 = st.columns(6)
+    d1.metric("Brier Score", f"{brier:.4f}")
+    d2.metric("Log-Loss", f"{logloss:.4f}")
+    d3.metric("McFadden R²", f"{pseudo_r2:.3f}")
+    d4.metric("Hosmer-Lemeshow p", f"{hl_pval:.3f}")
+    d5.metric("Precision", f"{precision:.3f}")
+    d6.metric("Recall / F1", f"{recall:.2f} / {f1:.2f}")
+
+    st.markdown("#### Confusion Matrix @ 0.5 Threshold")
+    cm_df = pd.DataFrame(cm, index=["Actual Good (0)", "Actual Bad (1)"], columns=["Pred Good (0)", "Pred Bad (1)"])
+    st.dataframe(cm_df)
+
+    st.subheader("5. ROC Curve, PR Curve, Calibration Curve & Lift Chart")
+    c_roc, c_pr = st.columns(2)
+    with c_roc:
+        fpr, tpr, _ = roc_curve(y_test, test_probs)
+        fig_roc, ax_roc = plt.subplots(figsize=(5, 3.2))
+        fig_roc.patch.set_facecolor('#1C2541')
+        ax_roc.set_facecolor('#1C2541')
+        ax_roc.plot(fpr, tpr, color="#10B981", linewidth=2, label=f"AUC = {auc:.3f}")
+        ax_roc.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8")
+        ax_roc.set_xlabel("False Positive Rate", color="#E2E8F0")
+        ax_roc.set_ylabel("True Positive Rate", color="#E2E8F0")
+        ax_roc.tick_params(colors="#E2E8F0")
+        ax_roc.legend()
+        st.pyplot(fig_roc)
+
+    with c_pr:
+        prec_c, rec_c, _ = precision_recall_curve(y_test, test_probs)
+        fig_pr, ax_pr = plt.subplots(figsize=(5, 3.2))
+        fig_pr.patch.set_facecolor('#1C2541')
+        ax_pr.set_facecolor('#1C2541')
+        ax_pr.plot(rec_c, prec_c, color="#38BDF8", linewidth=2)
+        ax_pr.set_xlabel("Recall", color="#E2E8F0")
+        ax_pr.set_ylabel("Precision", color="#E2E8F0")
+        ax_pr.tick_params(colors="#E2E8F0")
+        st.pyplot(fig_pr)
+
+    c_cal, c_lift = st.columns(2)
+    with c_cal:
+        fig_cal, ax_cal = plt.subplots(figsize=(5, 3.2))
+        fig_cal.patch.set_facecolor('#1C2541')
+        ax_cal.set_facecolor('#1C2541')
+        ax_cal.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", label="Perfect Calibration")
+        ax_cal.plot(cal_summary["Predicted_PD"], cal_summary["Actual_Default"], marker="o", color="#10B981", label="Model")
+        ax_cal.set_xlabel("Predicted PD", color="#E2E8F0")
+        ax_cal.set_ylabel("Actual Default Rate", color="#E2E8F0")
+        ax_cal.tick_params(colors="#E2E8F0")
+        ax_cal.legend()
+        st.pyplot(fig_cal)
+
+    with c_lift:
+        st.markdown("**Decile Lift / Gain Table**")
+        st.dataframe(lift_df.reset_index(), use_container_width=True, hide_index=True)
+
+# =========================================================
 # 06 · PSI, EWS & HAZARD MONITOR
 # =========================================================
 elif menu == "06 · PSI, EWS & Hazard Monitor":
@@ -1132,9 +1334,84 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
     st.dataframe(pd.DataFrame(ews_rows), use_container_width=True, hide_index=True)
 
 # =========================================================
-# 07 · FAIRNESS, MATH MODEL CARD & API
+# 07 · PORTFOLIO BATCH SCORER
 # =========================================================
-elif menu == "07 · Fairness, Math Model Card & API":
+elif menu == "07 · Portfolio Batch Scorer":
+    st.markdown("## Bulk Portfolio Scoring & Concentration Risk Pack")
+    sample_df = pd.DataFrame([{
+        "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
+        "emp_years": 4, "delinquencies": 0, "dti": 0.25, "utilization": 0.40
+    }, {
+        "age": 44, "income": 18000, "loan_amount": 1800000, "term": 240,
+        "emp_years": 1, "delinquencies": 2, "dti": 0.52, "utilization": 0.88
+    }])
+    st.download_button("Download Sample Input CSV", sample_df.to_csv(index=False).encode("utf-8"), "sample_mortgage_applicants.csv", "text/csv")
+    uploaded = st.file_uploader("Upload Applicant CSV", type=["csv"])
+
+    if uploaded is not None:
+        batch_df = pd.read_csv(uploaded)
+        required = ["age", "income", "loan_amount", "term", "emp_years", "delinquencies", "dti", "utilization"]
+        if all(c in batch_df.columns for c in required):
+            rows = []
+            for _, row in batch_df.iterrows():
+                d = row[required].to_dict()
+                s, p, _ = score_applicant(d)
+                rate, margin, _ = risk_based_rate(s, 11.5, "None")
+                instal = bond_monthly_repayment(d["loan_amount"], rate, d["term"])
+                surplus = d["income"] * (1 - d["dti"]) - instal
+                t_dti = (d["income"] * d["dti"] + instal) / max(d["income"], 1)
+                dec, fl = policy_evaluate(d, s, t_dti, surplus, 0.80)
+                el = p * 0.65 * d["loan_amount"]
+                rows.append({
+                    **d,
+                    "Credit_Score": s,
+                    "Default_Prob": round(p, 4),
+                    "Recommended_Rate": f"{rate:.2f}%",
+                    "Decision": dec,
+                    "Expected_Loss_R": round(el, 0),
+                    "Flags": "; ".join(fl)
+                })
+            res_df = pd.DataFrame(rows)
+
+            st.subheader("Portfolio Funnel & Expected Loss Summary")
+            f1, f2, f3, f4 = st.columns(4)
+            approval_rate_batch = (res_df["Decision"] == "APPROVE").mean() * 100
+            total_ead_batch = res_df["loan_amount"].sum()
+            total_el_batch = res_df["Expected_Loss_R"].sum()
+            ul_proxy = res_df["Expected_Loss_R"].std() * 2.33
+            f1.metric("Batch Approval Rate", f"{approval_rate_batch:.1f}%")
+            f2.metric("Total EAD (R)", f"R {total_ead_batch:,.0f}")
+            f3.metric("Total Expected Loss (R)", f"R {total_el_batch:,.0f}")
+            f4.metric("Unexpected Loss Proxy (99% UL)", f"R {ul_proxy:,.0f}")
+
+            c_d1, c_d2 = st.columns([1, 1.4])
+            with c_d1:
+                dec_counts = res_df["Decision"].value_counts()
+                fig_d, ax_d = plt.subplots(figsize=(4.5, 3.2))
+                fig_d.patch.set_facecolor('#1C2541')
+                ax_d.set_facecolor('#1C2541')
+                colors_d = {"APPROVE": "#10B981", "MANUAL REVIEW": "#F59E0B", "DECLINE": "#EF4444"}
+                ax_d.pie(dec_counts.values, labels=dec_counts.index, autopct="%1.1f%%",
+                         colors=[colors_d.get(x, "#64748B") for x in dec_counts.index],
+                         textprops={"color": "#E2E8F0"})
+                ax_d.set_title("Decision Funnel", color="#F8FAFC")
+                st.pyplot(fig_d)
+
+            with c_d2:
+                st.markdown("**Top 10 Highest-Risk Exposures (Manual Underwriting Review)**")
+                top_risk_df = res_df.sort_values("Default_Prob", ascending=False).head(10)
+                st.dataframe(top_risk_df[["age", "income", "loan_amount", "dti", "utilization", "Credit_Score", "Default_Prob", "Decision"]], use_container_width=True, hide_index=True)
+
+            st.subheader("Full Scored Portfolio")
+            st.dataframe(res_df, use_container_width=True)
+            st.download_button("Download Scored CSV with EL & Rates", res_df.to_csv(index=False).encode("utf-8"), "scorelens_portfolio_results.csv", "text/csv")
+        else:
+            st.error("CSV missing required columns.")
+
+# =========================================================
+# 08 · FAIRNESS, MATH MODEL CARD & API
+# =========================================================
+elif menu == "08 · Fairness, Math Model Card & API":
     st.markdown("## Fairness, Model Risk Management (MRM), Math Card & Live API Sandbox")
 
     st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
@@ -1186,7 +1463,7 @@ elif menu == "07 · Fairness, Math Model Card & API":
     version_df = pd.DataFrame([
         {"Version": "v1.0", "Date": "2026-01", "ROC-AUC": 0.74, "Gini": 0.48, "Brier": 0.13, "Notes": "Initial WoE LR scorecard"},
         {"Version": "v1.1", "Date": "2026-06", "ROC-AUC": 0.78, "Gini": 0.56, "Brier": 0.11, "Notes": "Added Vitality discount & PMT"},
-        {"Version": "v2.0", "Date": "2026-12", "ROC-AUC": round(auc, 2), "Gini": round(gini, 2), "Brier": round(brier, 3), "Notes": "Quant engine + EWS + RAROC"},
+        {"Version": "v2.0", "Date": "2026-12", "ROC-AUC": round(auc, 2), "Gini": round(gini, 2), "Brier": round(brier, 3), "Notes": "IFRS 9 multistate + EWS + RAROC"},
     ])
     st.dataframe(version_df, use_container_width=True, hide_index=True)
 
@@ -1226,5 +1503,5 @@ elif menu == "07 · Fairness, Math Model Card & API":
     st.code(f"curl -X POST https://api.scorelens.co.za/v2/score \\\n  -H 'Content-Type: application/json' \\\n  -d '{json.dumps(api_data)}'", language="bash")
 
 st.divider()
-st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
+st.caption("ScoreLens · Quantitative Mortgage, IFRS 9 Multistate, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
