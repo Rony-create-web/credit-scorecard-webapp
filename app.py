@@ -1,14 +1,3 @@
-Here is the **complete, full `app.py` code** with all 4 of your visual/UI fixes applied:
-
-1. **Pic 1 (Splash screen)**: Restored to **"QUANT MORTGAGE & SHARED VALUE ENGINE"** (and updated the tagline below it back to Wald + Hosmer-Lemeshow + Monte Carlo VaR).
-2. **Pic 2 (Model Validation Summary)**: Removed the 7-column `st.metric` strip from Page 01 so it no longer clips and pushes the page layout down (the underlying metrics are still available in the sidebar and downloadable Validation Pack).
-3. **Pic 3 (Module change animation)**: The **SL ScoreLens logo transition overlay** now displays for **1.1 seconds** every time you switch sidebar modules, with smooth pulse glow.
-4. **Pic 4 (Charts)**: Every Matplotlib chart now has a **clear title**, stronger gridlines, better contrast, neon emerald/cyan/amber styling, and **standout visual formatting** (spines, figure padding, high-contrast colors).
-5. Fixed the sidebar radio circles (`display: none` properly hides the default radio dots so only the glowing box shows).
-
-### Replace your entire `app.py` with this code:
-
-```python
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
