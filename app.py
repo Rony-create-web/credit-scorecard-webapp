@@ -1,3 +1,14 @@
+Here is the **complete, full `app.py` code** with all 4 of your visual/UI fixes applied:
+
+1. **Pic 1 (Splash screen)**: Restored to **"QUANT MORTGAGE & SHARED VALUE ENGINE"** (and updated the tagline below it back to Wald + Hosmer-Lemeshow + Monte Carlo VaR).
+2. **Pic 2 (Model Validation Summary)**: Removed the 7-column `st.metric` strip from Page 01 so it no longer clips and pushes the page layout down (the underlying metrics are still available in the sidebar and downloadable Validation Pack).
+3. **Pic 3 (Module change animation)**: The **SL ScoreLens logo transition overlay** now displays for **1.1 seconds** every time you switch sidebar modules, with smooth pulse glow.
+4. **Pic 4 (Charts)**: Every Matplotlib chart now has a **clear title**, stronger gridlines, better contrast, neon emerald/cyan/amber styling, and **standout visual formatting** (spines, figure padding, high-contrast colors).
+5. Fixed the sidebar radio circles (`display: none` properly hides the default radio dots so only the glowing box shows).
+
+### Replace your entire `app.py` with this code:
+
+```python
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -16,11 +27,30 @@ import json
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | SA Mortgage, IFRS 9 & Quant Risk Engine",
+    page_title="ScoreLens | SA Mortgage, Shared Value & Quant Risk Engine",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Global matplotlib dark style
+plt.rcParams.update({
+    "figure.facecolor": "#0E182D",
+    "axes.facecolor": "#0E182D",
+    "axes.edgecolor": "#334E73",
+    "axes.labelcolor": "#E2E8F0",
+    "text.color": "#E2E8F0",
+    "xtick.color": "#CBD5E1",
+    "ytick.color": "#CBD5E1",
+    "grid.color": "#1E3A5F",
+    "grid.linestyle": "--",
+    "grid.alpha": 0.45,
+    "font.size": 9.5,
+    "axes.titlesize": 11,
+    "axes.titleweight": "bold",
+    "axes.titlecolor": "#F8FAFC",
+})
+
 
 # ---------------------------------------------------------
 # 2. SCORE-TO-RATING MAPPING (AAA to D)
@@ -463,32 +493,33 @@ def early_warning_sim(prob, utilization, dti):
 
 
 def draw_score_gauge(score):
-    fig, ax = plt.subplots(figsize=(5, 2.8), subplot_kw={'projection': 'polar'})
-    fig.patch.set_facecolor('#0B132B')
-    ax.set_facecolor('#0B132B')
+    fig, ax = plt.subplots(figsize=(5.2, 3.0), subplot_kw={'projection': 'polar'})
+    fig.patch.set_facecolor('#0E182D')
+    ax.set_facecolor('#0E182D')
     norm_score = max(0.0, min(1.0, (score - 300) / 550.0))
-    ax.bar(np.linspace(0, np.pi * (1 - 0.507), 30), 0.18, width=0.12, color='#EF4444', alpha=0.85, bottom=0.62)
-    ax.bar(np.linspace(np.pi * (1 - 0.635), np.pi * (1 - 0.507), 12), 0.18, width=0.12, color='#F59E0B', alpha=0.85, bottom=0.62)
-    ax.bar(np.linspace(0, np.pi * (1 - 0.635), 30), 0.18, width=0.12, color='#10B981', alpha=0.85, bottom=0.62)
+    ax.bar(np.linspace(0, np.pi * (1 - 0.507), 30), 0.18, width=0.12, color='#EF4444', alpha=0.9, bottom=0.62)
+    ax.bar(np.linspace(np.pi * (1 - 0.635), np.pi * (1 - 0.507), 12), 0.18, width=0.12, color='#F59E0B', alpha=0.9, bottom=0.62)
+    ax.bar(np.linspace(0, np.pi * (1 - 0.635), 30), 0.18, width=0.12, color='#10B981', alpha=0.9, bottom=0.62)
     needle_angle = np.pi * (1 - norm_score)
-    ax.annotate('', xy=(needle_angle, 0.78), xytext=(needle_angle, 0.1),
-                arrowprops=dict(facecolor='#F8FAFC', width=3, headwidth=9))
-    ax.set_ylim(0, 1.15)
+    ax.annotate('', xy=(needle_angle, 0.80), xytext=(needle_angle, 0.1),
+                arrowprops=dict(facecolor='#F8FAFC', width=3.5, headwidth=10))
+    ax.set_ylim(0, 1.18)
     ax.set_theta_zero_location('W')
     ax.set_theta_direction(-1)
     ax.set_xticks([])
     ax.set_yticks([])
     ax.spines['polar'].set_visible(False)
+    ax.set_title(f"Credit Score Dial: {score} / 850", color="#F8FAFC", pad=10, fontsize=11, fontweight="bold")
     st.pyplot(fig)
 
 
 def render_module_transition_logo(module_key):
-    """Animated ScoreLens SL logo overlay shown briefly when switching modules."""
+    """1.1s animated ScoreLens SL logo overlay shown when switching modules."""
     st.markdown(f"""
 <style>
     @keyframes moduleFadeOut {{
         0%   {{ opacity: 1; visibility: visible; }}
-        70%  {{ opacity: 1; visibility: visible; }}
+        72%  {{ opacity: 1; visibility: visible; }}
         100% {{ opacity: 0; visibility: hidden; }}
     }}
     #module-transition-logo-{module_key} {{
@@ -500,24 +531,24 @@ def render_module_transition_logo(module_key):
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        animation: moduleFadeOut 0.75s ease-in-out forwards;
+        animation: moduleFadeOut 1.1s ease-in-out forwards;
         pointer-events: none;
     }}
     #module-transition-logo-{module_key} .mod-logo-ring {{
         animation: pulseGlow 1.2s infinite ease-in-out;
-        filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.65));
+        filter: drop-shadow(0 0 20px rgba(16, 185, 129, 0.75));
     }}
     #module-transition-logo-{module_key} .mod-title {{
-        font-size: 1.8rem; font-weight: 900; letter-spacing: 5px;
-        color: #F8FAFC; margin-top: 12px;
+        font-size: 1.9rem; font-weight: 900; letter-spacing: 5px;
+        color: #F8FAFC; margin-top: 14px;
     }}
     #module-transition-logo-{module_key} .mod-sub {{
-        font-size: 0.8rem; letter-spacing: 2px; color: #10B981; font-weight: 700; margin-top: 4px;
+        font-size: 0.82rem; letter-spacing: 2px; color: #10B981; font-weight: 700; margin-top: 4px;
     }}
 </style>
 <div id="module-transition-logo-{module_key}">
     <div class="mod-logo-ring">
-        <svg width="88" height="88" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="92" height="92" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="modGrad{module_key}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#10B981"/>
@@ -611,7 +642,7 @@ st.markdown("""
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label { background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important; font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none !important; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) { background: linear-gradient(90deg, rgba(16,185,129,0.28) 0%, rgba(16,185,129,0.06) 100%); border: 1px solid #10B981; color: #10B981 !important; box-shadow: 0 0 14px rgba(16,185,129,0.28); }
 </style>
@@ -642,7 +673,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# Initial splash logo animation
+# Initial splash logo animation (Pic 1 restored: QUANT MORTGAGE & SHARED VALUE ENGINE)
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -655,9 +686,9 @@ st.markdown("""
 </svg>
 </div>
 <div class="splash-title">SCORELENS</div>
-<div class="splash-sub">QUANT MORTGAGE & IFRS 9 RISK ENGINE</div>
+<div class="splash-sub">QUANT MORTGAGE & SHARED VALUE ENGINE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
-✓ IFRS 9 Multistate &nbsp;·&nbsp; ✓ Monte Carlo VaR &nbsp;·&nbsp; ✓ Vintage MOB Curves
+✓ Wald + Hosmer-Lemeshow &nbsp;·&nbsp; ✓ Monte Carlo VaR &nbsp;·&nbsp; ✓ Vintage MOB Curves
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
@@ -692,7 +723,7 @@ with st.sidebar:
     st.metric("McFadden Pseudo-R²", f"{pseudo_r2:.3f}")
     st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
 
-# Module switch animation: unique key per module so overlay re-triggers
+# Module switch animation: 1.1 s overlay, unique key per module
 module_key = menu.split("·")[0].strip().replace(" ", "_")
 render_module_transition_logo(module_key)
 
@@ -711,10 +742,10 @@ st.markdown("""
 </svg>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">QUANT MORTGAGE, IFRS 9 & SHARED VALUE INTELLIGENCE</div>
+<div class="brand-sub">QUANT MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
 </div>
 </div>
-<div class="brand-right">IFRS 9 Multistate · Vitality Pricing · NCA/POPIA</div>
+<div class="brand-right">IFRS 9 · Vitality Pricing · NCA/POPIA</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -760,20 +791,7 @@ price risk dynamically, optimise cutoff profitability, and explain every decisio
     with c3:
         st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
-    st.divider()
-    st.markdown("### Model Validation Summary")
-    v1, v2, v3, v4, v5, v6, v7 = st.columns(7)
-    v1.metric("ROC-AUC", f"{auc:.3f}", delta=f"CI [{auc_ci_low:.2f}, {auc_ci_high:.2f}]")
-    v2.metric("Gini", f"{gini:.3f}")
-    v3.metric("KS", f"{ks:.3f}")
-    v4.metric("Brier", f"{brier:.3f}")
-    v5.metric("McFadden R²", f"{pseudo_r2:.3f}")
-    v6.metric("PSI", f"{live_psi:.3f}")
-    v7.metric("H-L p-val", f"{hl_pval:.3f}")
-
     total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
-    st.caption(f"IFRS 9 Stage 3 Exposure: {stage_counts['Stage 3 (Default / Impaired)']:,} loans | Total IFRS 9 ECL Provision: R {total_ecl:,.0f}")
-
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
 ROC-AUC: {auc:.4f} (95% Bootstrap CI: {auc_ci_low:.4f} – {auc_ci_high:.4f})
@@ -786,6 +804,7 @@ Hosmer-Lemeshow p-value: {hl_pval:.4f}
 Portfolio PSI: {live_psi:.4f}
 Approval Rate @ 620: {live_approval:.1f}%
 Bad Debt Avoided: {bad_avoided:.1f}%
+IFRS 9 Stage 3 Exposure: {stage_counts['Stage 3 (Default / Impaired)']:,} loans
 IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
@@ -937,26 +956,28 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             x_mean = background_woe.mean().values
             shap_vals = coefs * (x_val - x_mean)
             contrib = pd.Series(shap_vals, index=input_woe.columns).sort_values()
-            fig, ax = plt.subplots(figsize=(7, 3.8))
-            fig.patch.set_facecolor('#1C2541')
-            ax.set_facecolor('#1C2541')
+            fig, ax = plt.subplots(figsize=(7.2, 4.0))
             colors = ["#EF4444" if v > 0 else "#10B981" for v in contrib.values]
-            ax.barh(contrib.index, contrib.values, color=colors)
-            ax.axvline(0, color="#94A3B8", linewidth=0.8)
-            ax.set_xlabel("Impact on Default Log-Odds", color="#E2E8F0")
-            ax.tick_params(colors="#E2E8F0")
+            bars = ax.barh(contrib.index, contrib.values, color=colors, edgecolor="#CBD5E1", linewidth=0.4)
+            ax.axvline(0, color="#94A3B8", linewidth=1.0)
+            ax.set_title("Linear SHAP Factor Attribution (Log-Odds Impact)", color="#F8FAFC", pad=10)
+            ax.set_xlabel("Impact on Default Log-Odds (+ Risk / − Safe)", color="#E2E8F0")
+            ax.grid(True, axis="x")
+            for bar, val in zip(bars, contrib.values):
+                ax.text(val + (0.03 if val >= 0 else -0.03), bar.get_y() + bar.get_height()/2,
+                        f"{val:+.2f}", va="center", ha="left" if val >= 0 else "right",
+                        color="#F8FAFC", fontsize=8)
             st.pyplot(fig)
         with col_b:
-            st.subheader("Population Distribution")
-            fig2, ax2 = plt.subplots(figsize=(6, 3.8))
-            fig2.patch.set_facecolor('#1C2541')
-            ax2.set_facecolor('#1C2541')
-            ax2.hist(train_scores, bins=25, color="#3B82F6", alpha=0.65)
-            ax2.axvline(score, color="#EF4444", linestyle="--", linewidth=2, label=f"Applicant: {score}")
-            ax2.set_xlabel("Score", color="#E2E8F0")
-            ax2.set_ylabel("Count", color="#E2E8F0")
-            ax2.tick_params(colors="#E2E8F0")
-            ax2.legend()
+            st.subheader("Population Score Distribution")
+            fig2, ax2 = plt.subplots(figsize=(6.2, 4.0))
+            n_bins, bins_edges, patches = ax2.hist(train_scores, bins=25, color="#3B82F6", alpha=0.75, edgecolor="#93C5FD", linewidth=0.5)
+            ax2.axvline(score, color="#EF4444", linestyle="--", linewidth=2.2, label=f"Applicant: {score}")
+            ax2.set_title("Training Population Score Histogram", color="#F8FAFC", pad=10)
+            ax2.set_xlabel("Credit Score", color="#E2E8F0")
+            ax2.set_ylabel("Loan Count", color="#E2E8F0")
+            ax2.grid(True, axis="y")
+            ax2.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
             st.pyplot(fig2)
 
         report_text = f"""SCORELENS QUANT SHARED VALUE MORTGAGE REPORT
@@ -983,43 +1004,44 @@ elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
     trans_df = pd.DataFrame(np.round(markov_trans, 4), index=states_labels, columns=states_labels)
     st.dataframe(trans_df, use_container_width=True)
 
-    fig_tm, ax_tm = plt.subplots(figsize=(6, 4))
-    fig_tm.patch.set_facecolor('#1C2541')
-    ax_tm.set_facecolor('#1C2541')
-    ax_tm.imshow(markov_trans, cmap="YlGnBu", vmin=0, vmax=1)
-    ax_tm.set_xticks(range(4)); ax_tm.set_xticklabels(states_labels, rotation=25, color="#E2E8F0", fontsize=8)
-    ax_tm.set_yticks(range(4)); ax_tm.set_yticklabels(states_labels, color="#E2E8F0", fontsize=8)
+    fig_tm, ax_tm = plt.subplots(figsize=(6.4, 4.2))
+    im = ax_tm.imshow(markov_trans, cmap="YlGnBu", vmin=0, vmax=1)
+    ax_tm.set_xticks(range(4)); ax_tm.set_xticklabels(states_labels, rotation=22, fontsize=8)
+    ax_tm.set_yticks(range(4)); ax_tm.set_yticklabels(states_labels, fontsize=8)
+    ax_tm.set_title("4×4 Monthly Markov Transition Matrix", pad=10)
     for i in range(4):
         for j in range(4):
             ax_tm.text(j, i, f"{markov_trans[i,j]:.3f}", ha="center", va="center",
-                       color="#0B132B" if markov_trans[i,j] > 0.5 else "#F8FAFC", fontsize=8)
+                       color="#0B132B" if markov_trans[i,j] > 0.5 else "#F8FAFC", fontsize=9, fontweight="bold")
     st.pyplot(fig_tm)
 
     st.subheader("2. Cumulative Default Term-Structure by Score Band (Months 1–60)")
-    fig_ts, ax_ts = plt.subplots(figsize=(8, 3.4))
-    fig_ts.patch.set_facecolor('#1C2541')
-    ax_ts.set_facecolor('#1C2541')
+    fig_ts, ax_ts = plt.subplots(figsize=(8.4, 3.8))
+    band_colors = {"<580": "#EF4444", "580-649": "#F59E0B", "650-719": "#38BDF8", "720+": "#10B981"}
     for band in ["<580", "580-649", "650-719", "720+"]:
         sub = term_struct_df[term_struct_df["ScoreBand"] == band]
         if len(sub) > 0:
-            ax_ts.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3, label=band)
-    ax_ts.set_xlabel("Months on Book", color="#E2E8F0")
-    ax_ts.set_ylabel("Cumulative Default %", color="#E2E8F0")
-    ax_ts.tick_params(colors="#E2E8F0")
-    ax_ts.legend()
+            ax_ts.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3.5, linewidth=2.4,
+                       color=band_colors[band], label=f"Band {band}")
+    ax_ts.set_title("IFRS 9 Cumulative Default Term-Structure (60 Months)", pad=10)
+    ax_ts.set_xlabel("Months on Book")
+    ax_ts.set_ylabel("Cumulative Default (%)")
+    ax_ts.grid(True)
+    ax_ts.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
     st.pyplot(fig_ts)
 
     st.subheader("3. Vintage Default Term-Structure (Cohort Curves)")
-    fig_v, ax_v = plt.subplots(figsize=(8, 3.4))
-    fig_v.patch.set_facecolor('#1C2541')
-    ax_v.set_facecolor('#1C2541')
-    for v in sorted(vintage_term_df["Vintage"].unique()):
+    fig_v, ax_v = plt.subplots(figsize=(8.4, 3.8))
+    vint_colors = ["#38BDF8", "#F59E0B", "#10B981", "#EF4444"]
+    for idx_v, v in enumerate(sorted(vintage_term_df["Vintage"].unique())):
         sub = vintage_term_df[vintage_term_df["Vintage"] == v]
-        ax_v.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3, label=str(v))
-    ax_v.set_xlabel("Months on Book", color="#E2E8F0")
-    ax_v.set_ylabel("Cumulative Default %", color="#E2E8F0")
-    ax_v.tick_params(colors="#E2E8F0")
-    ax_v.legend(title="Vintage")
+        ax_v.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3.5, linewidth=2.4,
+                  color=vint_colors[idx_v % len(vint_colors)], label=f"Vintage {v}")
+    ax_v.set_title("Vintage Cohort Default Curves (Months on Book)", pad=10)
+    ax_v.set_xlabel("Months on Book")
+    ax_v.set_ylabel("Cumulative Default (%)")
+    ax_v.grid(True)
+    ax_v.legend(title="Vintage", facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
     st.pyplot(fig_v)
 
     st.subheader("4. IFRS 9 Staging & Expected Credit Loss (ECL in Rand)")
@@ -1037,17 +1059,16 @@ elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
     st.success(f"**Total IFRS 9 ECL Provision (discounted at EIR {markov_eir:.1%}): R {total_ecl:,.0f}**")
 
     st.subheader("5. Monthly Hazard Rate Curve (Survival Analysis Proxy)")
-    fig_h, ax_h = plt.subplots(figsize=(8, 3.4))
-    fig_h.patch.set_facecolor('#1C2541')
-    ax_h.set_facecolor('#1C2541')
+    fig_h, ax_h = plt.subplots(figsize=(8.4, 3.8))
     for band in ["<580", "580-649", "650-719", "720+"]:
         sub = hazard_markov_df[hazard_markov_df["ScoreBand"] == band]
         if len(sub) > 0:
-            ax_h.plot(sub["Month"], sub["Monthly Hazard %"], label=band)
-    ax_h.set_xlabel("Month", color="#E2E8F0")
-    ax_h.set_ylabel("Monthly Hazard Rate %", color="#E2E8F0")
-    ax_h.tick_params(colors="#E2E8F0")
-    ax_h.legend()
+            ax_h.plot(sub["Month"], sub["Monthly Hazard %"], linewidth=2.2, color=band_colors[band], label=f"Band {band}")
+    ax_h.set_title("Monthly Default Hazard Rate by Score Band", pad=10)
+    ax_h.set_xlabel("Month")
+    ax_h.set_ylabel("Monthly Hazard Rate (%)")
+    ax_h.grid(True)
+    ax_h.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
     st.pyplot(fig_h)
 
     st.subheader("6. Download IFRS 9 Term-Structure & ECL Report")
@@ -1127,37 +1148,34 @@ elif menu == "04 · Cutoff, Profit & Stress Test":
 
     c_p1, c_p2 = st.columns(2)
     with c_p1:
-        fig_p, ax_p = plt.subplots(figsize=(6, 3))
-        fig_p.patch.set_facecolor('#1C2541')
-        ax_p.set_facecolor('#1C2541')
-        ax_p.plot(cutoffs, profits, color="#10B981", linewidth=2)
-        ax_p.axvline(cutoff, color="#EF4444", linestyle="--", label=f"Selected: {cutoff}")
-        ax_p.axvline(opt_cutoff, color="#38BDF8", linestyle="-.", label=f"Optimal: {opt_cutoff}")
-        ax_p.set_xlabel("Cutoff Score", color="#E2E8F0")
-        ax_p.set_ylabel("Net Profit (R)", color="#E2E8F0")
-        ax_p.tick_params(colors="#E2E8F0")
-        ax_p.legend()
+        fig_p, ax_p = plt.subplots(figsize=(6.2, 3.4))
+        ax_p.plot(cutoffs, profits, color="#10B981", linewidth=2.5)
+        ax_p.axvline(cutoff, color="#EF4444", linestyle="--", linewidth=2, label=f"Selected: {cutoff}")
+        ax_p.axvline(opt_cutoff, color="#38BDF8", linestyle="-.", linewidth=2, label=f"Optimal: {opt_cutoff}")
+        ax_p.set_title("Net Portfolio Profit vs Cutoff Score", pad=10)
+        ax_p.set_xlabel("Cutoff Score")
+        ax_p.set_ylabel("Net Profit (R)")
+        ax_p.grid(True)
+        ax_p.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
         st.pyplot(fig_p)
 
     with c_p2:
-        fig_r, ax_r = plt.subplots(figsize=(6, 3))
-        fig_r.patch.set_facecolor('#1C2541')
-        ax_r.set_facecolor('#1C2541')
-        ax_r.plot(cutoffs, rarocs, color="#38BDF8", linewidth=2)
-        ax_r.axvline(cutoff, color="#EF4444", linestyle="--")
-        ax_r.set_xlabel("Cutoff Score", color="#E2E8F0")
-        ax_r.set_ylabel("RAROC (%)", color="#E2E8F0")
-        ax_r.tick_params(colors="#E2E8F0")
+        fig_r, ax_r = plt.subplots(figsize=(6.2, 3.4))
+        ax_r.plot(cutoffs, rarocs, color="#38BDF8", linewidth=2.5)
+        ax_r.axvline(cutoff, color="#EF4444", linestyle="--", linewidth=2)
+        ax_r.set_title("RAROC vs Cutoff Score", pad=10)
+        ax_r.set_xlabel("Cutoff Score")
+        ax_r.set_ylabel("RAROC (%)")
+        ax_r.grid(True)
         st.pyplot(fig_r)
 
     st.subheader("Efficient Frontier: Approval Rate vs Default Rate")
-    fig_ef, ax_ef = plt.subplots(figsize=(7, 3))
-    fig_ef.patch.set_facecolor('#1C2541')
-    ax_ef.set_facecolor('#1C2541')
-    ax_ef.plot(approval_rates, def_rates, marker="o", color="#F59E0B", linewidth=2)
-    ax_ef.set_xlabel("Approval Rate (%)", color="#E2E8F0")
-    ax_ef.set_ylabel("Expected Default Rate (%)", color="#E2E8F0")
-    ax_ef.tick_params(colors="#E2E8F0")
+    fig_ef, ax_ef = plt.subplots(figsize=(7.2, 3.4))
+    ax_ef.plot(approval_rates, def_rates, marker="o", markersize=5, color="#F59E0B", linewidth=2.2)
+    ax_ef.set_title("Approval Rate vs Expected Default Rate Frontier", pad=10)
+    ax_ef.set_xlabel("Approval Rate (%)")
+    ax_ef.set_ylabel("Expected Default Rate (%)")
+    ax_ef.grid(True)
     st.pyplot(fig_ef)
 
     st.subheader("Macro Stress Scenarios (Mild / Severe / Extreme)")
@@ -1187,15 +1205,15 @@ elif menu == "04 · Cutoff, Profit & Stress Test":
         m2.metric("95% VaR (Profit Floor)", f"R {var_95:,.0f}")
         m3.metric("95% Expected Shortfall", f"R {es_95:,.0f}")
 
-        fig_mc, ax_mc = plt.subplots(figsize=(8, 3))
-        fig_mc.patch.set_facecolor('#1C2541')
-        ax_mc.set_facecolor('#1C2541')
-        ax_mc.hist(sim_profits, bins=40, color="#10B981", alpha=0.75)
-        ax_mc.axvline(var_95, color="#EF4444", linestyle="--", linewidth=2, label=f"95% VaR: R {var_95:,.0f}")
-        ax_mc.axvline(sim_profits.mean(), color="#38BDF8", linestyle="-", linewidth=2, label="Mean")
-        ax_mc.set_xlabel("Simulated Portfolio Profit (R)", color="#E2E8F0")
-        ax_mc.tick_params(colors="#E2E8F0")
-        ax_mc.legend()
+        fig_mc, ax_mc = plt.subplots(figsize=(8.4, 3.5))
+        ax_mc.hist(sim_profits, bins=40, color="#10B981", alpha=0.80, edgecolor="#6EE7B7", linewidth=0.4)
+        ax_mc.axvline(var_95, color="#EF4444", linestyle="--", linewidth=2.2, label=f"95% VaR: R {var_95:,.0f}")
+        ax_mc.axvline(sim_profits.mean(), color="#38BDF8", linestyle="-", linewidth=2.2, label="Mean")
+        ax_mc.set_title("Monte Carlo Portfolio Profit Distribution (1,000 Draws)", pad=10)
+        ax_mc.set_xlabel("Simulated Portfolio Profit (R)")
+        ax_mc.set_ylabel("Frequency")
+        ax_mc.grid(True, axis="y")
+        ax_mc.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
         st.pyplot(fig_mc)
 
 # =========================================================
@@ -1246,39 +1264,36 @@ elif menu == "05 · WoE, IV & Quant Diagnostics":
     c_roc, c_pr = st.columns(2)
     with c_roc:
         fpr, tpr, _ = roc_curve(y_test, test_probs)
-        fig_roc, ax_roc = plt.subplots(figsize=(5, 3.2))
-        fig_roc.patch.set_facecolor('#1C2541')
-        ax_roc.set_facecolor('#1C2541')
-        ax_roc.plot(fpr, tpr, color="#10B981", linewidth=2, label=f"AUC = {auc:.3f}")
+        fig_roc, ax_roc = plt.subplots(figsize=(5.4, 3.5))
+        ax_roc.plot(fpr, tpr, color="#10B981", linewidth=2.5, label=f"AUC = {auc:.3f}")
         ax_roc.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8")
-        ax_roc.set_xlabel("False Positive Rate", color="#E2E8F0")
-        ax_roc.set_ylabel("True Positive Rate", color="#E2E8F0")
-        ax_roc.tick_params(colors="#E2E8F0")
-        ax_roc.legend()
+        ax_roc.set_title("ROC Curve (Receiver Operating Characteristic)", pad=10)
+        ax_roc.set_xlabel("False Positive Rate")
+        ax_roc.set_ylabel("True Positive Rate")
+        ax_roc.grid(True)
+        ax_roc.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
         st.pyplot(fig_roc)
 
     with c_pr:
         prec_c, rec_c, _ = precision_recall_curve(y_test, test_probs)
-        fig_pr, ax_pr = plt.subplots(figsize=(5, 3.2))
-        fig_pr.patch.set_facecolor('#1C2541')
-        ax_pr.set_facecolor('#1C2541')
-        ax_pr.plot(rec_c, prec_c, color="#38BDF8", linewidth=2)
-        ax_pr.set_xlabel("Recall", color="#E2E8F0")
-        ax_pr.set_ylabel("Precision", color="#E2E8F0")
-        ax_pr.tick_params(colors="#E2E8F0")
+        fig_pr, ax_pr = plt.subplots(figsize=(5.4, 3.5))
+        ax_pr.plot(rec_c, prec_c, color="#38BDF8", linewidth=2.5)
+        ax_pr.set_title("Precision-Recall Curve", pad=10)
+        ax_pr.set_xlabel("Recall")
+        ax_pr.set_ylabel("Precision")
+        ax_pr.grid(True)
         st.pyplot(fig_pr)
 
     c_cal, c_lift = st.columns(2)
     with c_cal:
-        fig_cal, ax_cal = plt.subplots(figsize=(5, 3.2))
-        fig_cal.patch.set_facecolor('#1C2541')
-        ax_cal.set_facecolor('#1C2541')
+        fig_cal, ax_cal = plt.subplots(figsize=(5.4, 3.5))
         ax_cal.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", label="Perfect Calibration")
-        ax_cal.plot(cal_summary["Predicted_PD"], cal_summary["Actual_Default"], marker="o", color="#10B981", label="Model")
-        ax_cal.set_xlabel("Predicted PD", color="#E2E8F0")
-        ax_cal.set_ylabel("Actual Default Rate", color="#E2E8F0")
-        ax_cal.tick_params(colors="#E2E8F0")
-        ax_cal.legend()
+        ax_cal.plot(cal_summary["Predicted_PD"], cal_summary["Actual_Default"], marker="o", color="#10B981", linewidth=2.2, label="Model")
+        ax_cal.set_title("Calibration Curve (Predicted vs Actual PD)", pad=10)
+        ax_cal.set_xlabel("Predicted PD")
+        ax_cal.set_ylabel("Actual Default Rate")
+        ax_cal.grid(True)
+        ax_cal.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
         st.pyplot(fig_cal)
 
     with c_lift:
@@ -1305,17 +1320,16 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
     st.dataframe(psi_feature_df.sort_values("Feature PSI", ascending=False), use_container_width=True, hide_index=True)
 
     st.subheader("Vintage Cumulative Default by Months-on-Book (MOB 1–12)")
-    fig_v, ax_v = plt.subplots(figsize=(8, 3.2))
-    fig_v.patch.set_facecolor('#1C2541')
-    ax_v.set_facecolor('#1C2541')
+    fig_v, ax_v = plt.subplots(figsize=(8.4, 3.5))
     for band_name in ["<580", "580-649", "650-719", "720+"]:
         sub_v = vintage_df[vintage_df["ScoreBand"] == band_name]
         if len(sub_v) > 0:
-            ax_v.plot(sub_v["MOB"], sub_v["CumDefault (%)"], marker="o", label=band_name)
-    ax_v.set_xlabel("Months on Book (MOB)", color="#E2E8F0")
-    ax_v.set_ylabel("Cumulative Default (%)", color="#E2E8F0")
-    ax_v.tick_params(colors="#E2E8F0")
-    ax_v.legend()
+            ax_v.plot(sub_v["MOB"], sub_v["CumDefault (%)"], marker="o", markersize=4, linewidth=2.2, label=band_name)
+    ax_v.set_title("Vintage Cumulative Default by Months-on-Book (MOB 1–12)", pad=10)
+    ax_v.set_xlabel("Months on Book (MOB)")
+    ax_v.set_ylabel("Cumulative Default (%)")
+    ax_v.grid(True)
+    ax_v.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
     st.pyplot(fig_v)
 
     st.subheader("Annualised Hazard Proxy & EWS Action Log")
@@ -1387,14 +1401,12 @@ elif menu == "07 · Portfolio Batch Scorer":
             c_d1, c_d2 = st.columns([1, 1.4])
             with c_d1:
                 dec_counts = res_df["Decision"].value_counts()
-                fig_d, ax_d = plt.subplots(figsize=(4.5, 3.2))
-                fig_d.patch.set_facecolor('#1C2541')
-                ax_d.set_facecolor('#1C2541')
+                fig_d, ax_d = plt.subplots(figsize=(4.8, 3.4))
                 colors_d = {"APPROVE": "#10B981", "MANUAL REVIEW": "#F59E0B", "DECLINE": "#EF4444"}
                 ax_d.pie(dec_counts.values, labels=dec_counts.index, autopct="%1.1f%%",
                          colors=[colors_d.get(x, "#64748B") for x in dec_counts.index],
-                         textprops={"color": "#E2E8F0"})
-                ax_d.set_title("Decision Funnel", color="#F8FAFC")
+                         textprops={"color": "#E2E8F0"}, wedgeprops={"edgecolor": "#0E182D", "linewidth": 1.5})
+                ax_d.set_title("Batch Decision Funnel", pad=10)
                 st.pyplot(fig_d)
 
             with c_d2:
@@ -1505,3 +1517,4 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, IFRS 9 Multistate, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
+```
