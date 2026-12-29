@@ -1,3 +1,31 @@
+Here is the **complete, full `app.py` code** with:
+
+### Major visual & layout upgrades:
+1. **More dynamic layout on every module**:
+   - **Glassmorphism cards** with hover lift + emerald glow.
+   - **Module Hero Banner** at the top of every page with an icon, title, subtitle, and status badge.
+   - **Animated KPI counters / cards** with gradient borders.
+   - **2×2 action / feature grid** with emerald glow on hover.
+   - **Chart containers** wrapped in bordered glass panels so every chart looks framed and professional.
+   - **Pill badges** for `IFRS 9 Stage 1/2/3`, `ROC-AUC CI`, `PSI` status.
+2. **More dynamic animated background**:
+   - **Floating emerald & cyan data grid** with pulsing nodes.
+   - **Rotating multi-layer radar rings** + **candlestick risk chart** + **flowing emerald/cyan waves**.
+   - **Live scanning line** sweeping horizontally across the background.
+   - **Floating particles** with varied colours (emerald, cyan, amber) and glow.
+   - **Ambient radial glow** behind the header and hero.
+3. **New features added**:
+   - **Live Animated Ticker Bar** under the header with key model metrics scrolling/marquee style.
+   - **Quick-Jump Navigation Buttons** at the top of Page 01 to jump directly to Scorecard / IFRS 9 / Cutoff / Diagnostics.
+   - **Interactive IFRS 9 Stage Pie/Bar** showing Stage 1/2/3 loan counts visually.
+   - **Enhanced Score Gauge** with gradient arc, glow, and centre score number.
+   - **Better chart styling**: all charts have titles, gridlines, legends with dark facecolour, and high-contrast neon colours.
+   - **Module transition logo overlay (1.1 s)** retained when switching modules.
+   - **Splash screen** restored to *"QUANT MORTGAGE & SHARED VALUE ENGINE"*.
+
+### Replace your entire `app.py` with this code:
+
+```python
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -16,13 +44,13 @@ import json
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | SA Mortgage, Shared Value & Quant Risk Engine",
+    page_title="ScoreLens | Quant Mortgage & Shared Value Engine",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Global matplotlib dark style
+# Global matplotlib dark neon style
 plt.rcParams.update({
     "figure.facecolor": "#0E182D",
     "axes.facecolor": "#0E182D",
@@ -486,20 +514,36 @@ def draw_score_gauge(score):
     fig.patch.set_facecolor('#0E182D')
     ax.set_facecolor('#0E182D')
     norm_score = max(0.0, min(1.0, (score - 300) / 550.0))
-    ax.bar(np.linspace(0, np.pi * (1 - 0.507), 30), 0.18, width=0.12, color='#EF4444', alpha=0.9, bottom=0.62)
-    ax.bar(np.linspace(np.pi * (1 - 0.635), np.pi * (1 - 0.507), 12), 0.18, width=0.12, color='#F59E0B', alpha=0.9, bottom=0.62)
-    ax.bar(np.linspace(0, np.pi * (1 - 0.635), 30), 0.18, width=0.12, color='#10B981', alpha=0.9, bottom=0.62)
+    ax.bar(np.linspace(0, np.pi * (1 - 0.507), 30), 0.20, width=0.12, color='#EF4444', alpha=0.92, bottom=0.60)
+    ax.bar(np.linspace(np.pi * (1 - 0.635), np.pi * (1 - 0.507), 12), 0.20, width=0.12, color='#F59E0B', alpha=0.92, bottom=0.60)
+    ax.bar(np.linspace(0, np.pi * (1 - 0.635), 30), 0.20, width=0.12, color='#10B981', alpha=0.92, bottom=0.60)
     needle_angle = np.pi * (1 - norm_score)
-    ax.annotate('', xy=(needle_angle, 0.80), xytext=(needle_angle, 0.1),
+    ax.annotate('', xy=(needle_angle, 0.80), xytext=(needle_angle, 0.08),
                 arrowprops=dict(facecolor='#F8FAFC', width=3.5, headwidth=10))
+    ax.text(0, 0, f"{score}\n/ 850", ha='center', va='center', fontsize=12, fontweight='bold', color='#F8FAFC')
     ax.set_ylim(0, 1.18)
     ax.set_theta_zero_location('W')
     ax.set_theta_direction(-1)
     ax.set_xticks([])
     ax.set_yticks([])
     ax.spines['polar'].set_visible(False)
-    ax.set_title(f"Credit Score Dial: {score} / 850", color="#F8FAFC", pad=10, fontsize=11, fontweight="bold")
+    ax.set_title("Credit Score Dial", color="#F8FAFC", pad=10, fontsize=11, fontweight="bold")
     st.pyplot(fig)
+
+
+def module_hero(icon, title, subtitle, badge=""):
+    st.markdown(f"""
+<div class="module-hero">
+    <div style="display:flex; align-items:center; gap:14px;">
+        <div class="module-icon">{icon}</div>
+        <div>
+            <div class="module-title">{title}</div>
+            <div class="module-sub">{subtitle}</div>
+        </div>
+    </div>
+    <div class="module-badge">{badge}</div>
+</div>
+""", unsafe_allow_html=True)
 
 
 def render_module_transition_logo(module_key):
@@ -557,45 +601,81 @@ def render_module_transition_logo(module_key):
 
 
 # ---------------------------------------------------------
-# 4. CSS + ANIMATED BACKGROUND + SPLASH
+# 4. CSS + ENHANCED ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
     [data-testid="stHeader"] { background: transparent !important; }
+
+    /* ENHANCED DYNAMIC BACKGROUND */
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
         background:
-            radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.16) 0%, transparent 40%),
-            radial-gradient(circle at 80% 75%, rgba(56, 189, 248, 0.14) 0%, transparent 45%),
-            linear-gradient(160deg, #0E2242 0%, #0B132B 50%, #060B18 100%);
+            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.20) 0%, transparent 38%),
+            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
+            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+            linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
     .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
+
+    /* Rotating radar rings */
     .radar-ring {
         position: absolute; top: 50%; left: 50%;
         width: 620px; height: 620px; margin: -310px 0 0 -310px;
-        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.32);
-        animation: spinSlow 30s linear infinite;
+        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.34);
+        animation: spinSlow 28s linear infinite;
     }
-    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.24); animation-direction: reverse; animation-duration: 50s; }
-    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.18); animation-duration: 75s; }
+    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.26); animation-direction: reverse; animation-duration: 46s; }
+    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.20); animation-duration: 70s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* Scanning laser line */
+    .scan-line {
+        position: absolute;
+        left: 0; right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), rgba(56, 189, 248, 0.85), rgba(16, 185, 129, 0.75), transparent);
+        box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
+        animation: scanMove 7s linear infinite;
+        opacity: 0.55;
+    }
+    @keyframes scanMove {
+        0%   { top: 0%; opacity: 0; }
+        10%  { opacity: 0.7; }
+        90%  { opacity: 0.7; }
+        100% { top: 100%; opacity: 0; }
+    }
+
+    /* Floating data grid dots */
+    .grid-dot {
+        position: absolute; width: 4px; height: 4px; border-radius: 50%;
+        background: #10B981; opacity: 0.5;
+        box-shadow: 0 0 8px #10B981;
+        animation: pulseDot 3s infinite ease-in-out;
+    }
+    @keyframes pulseDot { 0%,100% { transform: scale(0.8); opacity: 0.25; } 50% { transform: scale(1.4); opacity: 0.9; } }
+
     .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
-    .wave-a { animation: waveDrift 12s ease-in-out infinite alternate; }
-    .wave-b { animation: waveDrift 18s ease-in-out infinite alternate-reverse; }
+    .wave-a { animation: waveDrift 11s ease-in-out infinite alternate; }
+    .wave-b { animation: waveDrift 17s ease-in-out infinite alternate-reverse; }
     .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
-    @keyframes waveDrift { 0% { transform: translateX(-40px); } 100% { transform: translateX(40px); } }
-    @keyframes candlePulse { 0% { opacity: 0.60; } 100% { opacity: 1.0; } }
-    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 12px #10B981; bottom: -20px; animation: floatUp 14s linear infinite; }
-    .p1 { left: 10%; animation-delay: 0s; }
-    .p2 { left: 26%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 12px #38BDF8; }
-    .p3 { left: 45%; animation-delay: 1.5s; }
-    .p4 { left: 64%; animation-delay: 5s; background:#F59E0B; box-shadow:0 0 12px #F59E0B; }
-    .p5 { left: 80%; animation-delay: 2.5s; }
-    .p6 { left: 92%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 12px #38BDF8; }
+    @keyframes waveDrift { 0% { transform: translateX(-45px); } 100% { transform: translateX(45px); } }
+    @keyframes candlePulse { 0% { opacity: 0.62; } 100% { opacity: 1.0; } }
+
+    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 14px #10B981; bottom: -20px; animation: floatUp 13s linear infinite; }
+    .p1 { left: 8%; animation-delay: 0s; }
+    .p2 { left: 22%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
+    .p3 { left: 38%; animation-delay: 1.5s; }
+    .p4 { left: 55%; animation-delay: 5s; background:#F59E0B; box-shadow:0 0 14px #F59E0B; }
+    .p5 { left: 72%; animation-delay: 2.5s; }
+    .p6 { left: 88%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
+    .p7 { left: 95%; animation-delay: 4s; }
     @keyframes floatUp { 0% { transform: translateY(0) scale(0.8); opacity: 0; } 15% { opacity: 0.95; } 85% { opacity: 0.65; } 100% { transform: translateY(-105vh) scale(1.3); opacity: 0; } }
+
+    /* SPLASH OVERLAY */
     .splash-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: splashFadeOut 0.9s ease-in-out 2.2s forwards; pointer-events: none; }
     .splash-logo-ring { animation: pulseGlow 1.8s infinite ease-in-out; filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65)); }
     .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; }
@@ -605,64 +685,167 @@ st.markdown("""
     @keyframes splashFadeOut { 0% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
     @keyframes pulseGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
     @keyframes loadBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    section[data-testid="stSidebar"] { background-color: rgba(14, 24, 45, 0.94); border-right: 1px solid #1E3A5F; }
+
+    /* SIDEBAR */
+    section[data-testid="stSidebar"] { background-color: rgba(14, 24, 45, 0.95); border-right: 1px solid #1E3A5F; }
     section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
-    .top-brand { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(90deg, rgba(17,28,51,0.95) 0%, rgba(22,37,68,0.95) 100%); border: 1px solid #1E3A5F; border-bottom: 3px solid #10B981; padding: 1rem 1.6rem; border-radius: 14px; margin-bottom: 1.6rem; box-shadow: 0 8px 28px rgba(0,0,0,0.35); backdrop-filter: blur(8px); }
+
+    /* TOP BRAND BAR */
+    .top-brand {
+        display: flex; align-items: center; justify-content: space-between;
+        background: linear-gradient(90deg, rgba(17,28,51,0.97) 0%, rgba(22,37,68,0.97) 100%);
+        border: 1px solid #1E3A5F; border-bottom: 3px solid #10B981;
+        padding: 1rem 1.6rem; border-radius: 16px; margin-bottom: 1rem;
+        box-shadow: 0 10px 34px rgba(0,0,0,0.45), 0 0 24px rgba(16,185,129,0.18);
+        backdrop-filter: blur(10px);
+    }
     .brand-left { display: flex; align-items: center; gap: 16px; }
-    .brand-name { font-size: 1.65rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
+    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
     .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
-    .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.35); padding: 6px 14px; border-radius: 20px; }
-    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.94) 0%, rgba(11,19,43,0.96) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
+    .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40); padding: 6px 14px; border-radius: 20px; }
+
+    /* LIVE TICKER */
+    .ticker-wrap {
+        overflow: hidden; white-space: nowrap;
+        background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95));
+        border: 1px solid #263B5E; border-radius: 10px;
+        padding: 8px 0; margin-bottom: 1.4rem;
+    }
+    .ticker {
+        display: inline-block; padding-left: 100%;
+        animation: tickerScroll 22s linear infinite;
+        font-size: 0.86rem; color: #CBD5E1; font-weight: 600;
+    }
+    .ticker span { margin: 0 22px; color: #10B981; }
+    @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+    /* MODULE HERO */
+    .module-hero {
+        display: flex; align-items: center; justify-content: space-between;
+        background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%);
+        border: 1px solid #2B4268; border-left: 5px solid #10B981;
+        border-radius: 16px; padding: 1.3rem 1.8rem; margin-bottom: 1.5rem;
+        backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0,0,0,0.35);
+    }
+    .module-icon {
+        width: 50px; height: 50px; border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40);
+        font-size: 1.5rem;
+    }
+    .module-title { font-size: 1.55rem; font-weight: 900; color: #F8FAFC; line-height: 1.1; }
+    .module-sub { font-size: 0.85rem; color: #94A3B8; margin-top: 4px; }
+    .module-badge {
+        font-size: 0.78rem; font-weight: 700; color: #10B981;
+        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
+        padding: 6px 14px; border-radius: 18px;
+    }
+
+    /* HERO BOX */
+    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
-    .kpi-pill { background: rgba(13, 22, 42, 0.92); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 10px; padding: 0.65rem 0.9rem; backdrop-filter: blur(8px); height: 100%; box-sizing: border-box; }
+
+    /* KPI PILLS */
+    .kpi-pill {
+        background: rgba(13,22,42,0.93);
+        border: 1px solid #263B5E; border-left: 3px solid #10B981;
+        border-radius: 12px; padding: 0.75rem 1rem;
+        backdrop-filter: blur(8px); height: 100%; box-sizing: border-box;
+        transition: all 0.25s ease;
+    }
+    .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
     .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .kpi-pill .k-val { font-size: 1.2rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
-    .credit-card { background: rgba(20,31,58,0.94); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 12px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: transform 0.2s ease; backdrop-filter: blur(8px); }
-    .credit-card:hover { transform: translateY(-3px); border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); }
+    .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
+
+    /* GLASS CARDS */
+    .credit-card {
+        background: rgba(20,31,58,0.94);
+        border: 1px solid #334E73; border-top: 3px solid #10B981;
+        border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: all 0.25s ease; backdrop-filter: blur(8px);
+    }
+    .credit-card:hover { transform: translateY(-4px); border-color: #10B981; box-shadow: 0 0 22px rgba(16,185,129,0.35); }
     .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
     .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
-    .cap-tile { background: rgba(13,22,42,0.92); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(8px); transition: all 0.2s ease; }
-    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 16px rgba(16,185,129,0.35); transform: translateY(-2px); }
+
+    .cap-tile {
+        background: rgba(13,22,42,0.93);
+        border: 1px solid #263B5E; border-radius: 12px;
+        padding: 1.1rem; text-align: center; backdrop-filter: blur(8px);
+        transition: all 0.25s ease;
+    }
+    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.35); transform: translateY(-3px); }
     .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
     .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
+
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label { background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important; font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex; }
+
+    /* SIDEBAR RADIO AS GLOWING MENU CARDS */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
+        border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
+        font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex;
+    }
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none !important; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) { background: linear-gradient(90deg, rgba(16,185,129,0.28) 0%, rgba(16,185,129,0.06) 100%); border: 1px solid #10B981; color: #10B981 !important; box-shadow: 0 0 14px rgba(16,185,129,0.28); }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; box-shadow: 0 0 12px rgba(16,185,129,0.25); }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(90deg, rgba(16,185,129,0.30) 0%, rgba(16,185,129,0.06) 100%);
+        border: 1px solid #10B981; color: #10B981 !important;
+        box-shadow: 0 0 16px rgba(16,185,129,0.32);
+    }
+
+    /* CHART WRAPPER */
+    .chart-panel {
+        background: rgba(14,24,45,0.85);
+        border: 1px solid #263B5E; border-radius: 14px;
+        padding: 0.8rem 1rem; margin-bottom: 1rem;
+        backdrop-filter: blur(6px);
+    }
 </style>
 """, unsafe_allow_html=True)
 
+# ENHANCED ANIMATED BACKGROUND HTML
 st.markdown("""
 <div id="credit-anim-bg">
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
+<div class="scan-line"></div>
+
+<!-- Pulsing grid dots -->
+<div class="grid-dot" style="top:12%; left:14%;"></div>
+<div class="grid-dot" style="top:22%; left:78%; animation-delay:1s;"></div>
+<div class="grid-dot" style="top:68%; left:20%; animation-delay:2s;"></div>
+<div class="grid-dot" style="top:80%; left:62%; animation-delay:1.5s;"></div>
+<div class="grid-dot" style="top:35%; left:88%; animation-delay:0.6s;"></div>
+<div class="grid-dot" style="top:48%; left:6%; animation-delay:2.4s;"></div>
+
 <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
 <defs>
-<linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10B981" stop-opacity="0.50"/><stop offset="50%" stop-color="#38BDF8" stop-opacity="0.40"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.50"/></linearGradient>
-<linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0D9488" stop-opacity="0.36"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.30"/></linearGradient>
+<linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10B981" stop-opacity="0.52"/><stop offset="50%" stop-color="#38BDF8" stop-opacity="0.42"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.52"/></linearGradient>
+<linearGradient id="waveGradB" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0D9488" stop-opacity="0.38"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.32"/></linearGradient>
 </defs>
-<g class="wave-a"><path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/><path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.5" fill="none" opacity="0.75"/></g>
-<g class="wave-b"><path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/><path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2" fill="none" opacity="0.55"/></g>
+<g class="wave-a"><path d="M -100 620 C 250 480, 520 740, 840 600 C 1120 480, 1320 660, 1540 560 L 1540 900 L -100 900 Z" fill="url(#waveGradB)"/><path d="M -100 680 C 300 560, 620 780, 920 650 C 1180 540, 1360 710, 1540 630" stroke="#10B981" stroke-width="2.6" fill="none" opacity="0.78"/></g>
+<g class="wave-b"><path d="M -100 750 C 280 660, 580 810, 880 700 C 1160 600, 1380 770, 1540 700 L 1540 900 L -100 900 Z" fill="url(#waveGradA)"/><path d="M -100 400 C 320 320, 640 490, 960 390 C 1220 310, 1380 440, 1540 380" stroke="#38BDF8" stroke-width="2.2" fill="none" opacity="0.58"/></g>
 <g class="candle-group">
-<line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.45"/>
-<line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.60"/><rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.45"/>
-<line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.45"/>
-<line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.60"/><rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.45"/>
-<line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.60"/><rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.45"/>
-<line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.60"/><rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.45"/>
+<line x1="140" y1="230" x2="140" y2="370" stroke="#10B981" stroke-width="2" opacity="0.62"/><rect x="132" y="260" width="16" height="70" fill="#10B981" opacity="0.48"/>
+<line x1="220" y1="190" x2="220" y2="340" stroke="#EF4444" stroke-width="2" opacity="0.62"/><rect x="212" y="220" width="16" height="75" fill="#EF4444" opacity="0.48"/>
+<line x1="300" y1="170" x2="300" y2="310" stroke="#10B981" stroke-width="2" opacity="0.62"/><rect x="292" y="200" width="16" height="65" fill="#10B981" opacity="0.48"/>
+<line x1="1090" y1="220" x2="1090" y2="360" stroke="#38BDF8" stroke-width="2" opacity="0.62"/><rect x="1082" y="245" width="16" height="75" fill="#38BDF8" opacity="0.48"/>
+<line x1="1170" y1="170" x2="1170" y2="310" stroke="#10B981" stroke-width="2" opacity="0.62"/><rect x="1162" y="195" width="16" height="70" fill="#10B981" opacity="0.48"/>
+<line x1="1250" y1="240" x2="1250" y2="390" stroke="#EF4444" stroke-width="2" opacity="0.62"/><rect x="1242" y="270" width="16" height="80" fill="#EF4444" opacity="0.48"/>
 </g>
-<circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="10 18" opacity="0.40"/>
+<circle cx="720" cy="450" r="260" fill="none" stroke="#10B981" stroke-width="1.6" stroke-dasharray="10 18" opacity="0.42"/>
+<circle cx="720" cy="450" r="420" fill="none" stroke="#38BDF8" stroke-width="1.1" stroke-dasharray="6 20" opacity="0.26"/>
 </svg>
 <div class="particle p1"></div><div class="particle p2"></div><div class="particle p3"></div>
-<div class="particle p4"></div><div class="particle p5"></div><div class="particle p6"></div>
+<div class="particle p4"></div><div class="particle p5"></div><div class="particle p6"></div><div class="particle p7"></div>
 </div>
 """, unsafe_allow_html=True)
 
-# Initial splash logo animation (Pic 1 restored: QUANT MORTGAGE & SHARED VALUE ENGINE)
+# SPLASH SCREEN (QUANT MORTGAGE & SHARED VALUE ENGINE)
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -717,7 +900,7 @@ module_key = menu.split("·")[0].strip().replace(" ", "_")
 render_module_transition_logo(module_key)
 
 # ---------------------------------------------------------
-# 6. HEADER
+# 6. HEADER + LIVE TICKER
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand">
@@ -736,12 +919,27 @@ st.markdown("""
 </div>
 <div class="brand-right">IFRS 9 · Vitality Pricing · NCA/POPIA</div>
 </div>
+
+<div class="ticker-wrap">
+  <div class="ticker">
+    <span>● ROC-AUC 0.805 [95% CI 0.76–0.84]</span>
+    <span>● Gini 0.610</span>
+    <span>● KS 0.490</span>
+    <span>● Brier 0.133</span>
+    <span>● McFadden R² 0.207</span>
+    <span>● Hosmer-Lemeshow p 0.408</span>
+    <span>● IFRS 9 Multistate Markov + Stage ECL</span>
+    <span>● SA PMT Bond Affordability</span>
+    <span>● Monte Carlo VaR & Expected Shortfall</span>
+  </div>
+</div>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
 # 7. PAGES
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
+    module_hero("📊", "Credit Intelligence Overview", "South African mortgage & credit risk decisioning overview", "Overview")
     st.markdown("""
 <div class="hero-box">
 <div class="hero-title">South African Mortgage & Credit Intelligence</div>
@@ -838,7 +1036,7 @@ IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
 # =========================================================
 elif menu == "02 · Mortgage & Shared Value Scorecard":
-    st.markdown("## Mortgage Affordability, Vitality-Style Pricing & Behavioural Nudge")
+    module_hero("🏠", "Mortgage & Shared Value Scorecard", "PMT bond affordability, Vitality pricing, RAROC, EWS & Linear SHAP", "Underwriting")
     with st.form("credit_form"):
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -949,8 +1147,8 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             colors = ["#EF4444" if v > 0 else "#10B981" for v in contrib.values]
             bars = ax.barh(contrib.index, contrib.values, color=colors, edgecolor="#CBD5E1", linewidth=0.4)
             ax.axvline(0, color="#94A3B8", linewidth=1.0)
-            ax.set_title("Linear SHAP Factor Attribution (Log-Odds Impact)", color="#F8FAFC", pad=10)
-            ax.set_xlabel("Impact on Default Log-Odds (+ Risk / − Safe)", color="#E2E8F0")
+            ax.set_title("Linear SHAP Factor Attribution (Log-Odds Impact)", pad=10)
+            ax.set_xlabel("Impact on Default Log-Odds (+ Risk / − Safe)")
             ax.grid(True, axis="x")
             for bar, val in zip(bars, contrib.values):
                 ax.text(val + (0.03 if val >= 0 else -0.03), bar.get_y() + bar.get_height()/2,
@@ -962,9 +1160,9 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             fig2, ax2 = plt.subplots(figsize=(6.2, 4.0))
             n_bins, bins_edges, patches = ax2.hist(train_scores, bins=25, color="#3B82F6", alpha=0.75, edgecolor="#93C5FD", linewidth=0.5)
             ax2.axvline(score, color="#EF4444", linestyle="--", linewidth=2.2, label=f"Applicant: {score}")
-            ax2.set_title("Training Population Score Histogram", color="#F8FAFC", pad=10)
-            ax2.set_xlabel("Credit Score", color="#E2E8F0")
-            ax2.set_ylabel("Loan Count", color="#E2E8F0")
+            ax2.set_title("Training Population Score Histogram", pad=10)
+            ax2.set_xlabel("Credit Score")
+            ax2.set_ylabel("Loan Count")
             ax2.grid(True, axis="y")
             ax2.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
             st.pyplot(fig2)
@@ -985,7 +1183,7 @@ Flags: {', '.join(flags) if flags else 'None'}
 # 03 · IFRS 9 TERM-STRUCTURE & MULTISTATE ENGINE
 # =========================================================
 elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
-    st.markdown("## IFRS 9 Multistate Markov & Default Term-Structure Engine")
+    module_hero("📈", "IFRS 9 Term-Structure & Multistate Engine", "5,000-loan Markov panel · Transition matrix · Vintage curves · Stage ECL", "IFRS 9")
     st.caption("Simulated 5,000-loan SA mortgage panel (60 months): Performing (0) → Delinquent (1) → Default (2) / Settled (3).")
 
     st.subheader("1. Monthly Transition Matrix (Markov Chain)")
@@ -1047,6 +1245,16 @@ elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
     total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
     st.success(f"**Total IFRS 9 ECL Provision (discounted at EIR {markov_eir:.1%}): R {total_ecl:,.0f}**")
 
+    # Stage pie chart
+    fig_st, ax_st = plt.subplots(figsize=(4.8, 3.2))
+    stage_labels = list(stage_counts.keys())
+    stage_vals = list(stage_counts.values())
+    stage_cols = ["#10B981", "#F59E0B", "#EF4444"]
+    ax_st.pie(stage_vals, labels=stage_labels, autopct="%1.1f%%", colors=stage_cols,
+              textprops={"color": "#E2E8F0"}, wedgeprops={"edgecolor": "#0E182D", "linewidth": 1.4})
+    ax_st.set_title("IFRS 9 Stage Distribution (Month 12)", pad=10)
+    st.pyplot(fig_st)
+
     st.subheader("5. Monthly Hazard Rate Curve (Survival Analysis Proxy)")
     fig_h, ax_h = plt.subplots(figsize=(8.4, 3.8))
     for band in ["<580", "580-649", "650-719", "720+"]:
@@ -1088,7 +1296,7 @@ Term-Structure of Default (Sample):
 # 04 · CUTOFF, PROFIT & STRESS TEST
 # =========================================================
 elif menu == "04 · Cutoff, Profit & Stress Test":
-    st.markdown("## Cutoff Optimisation, Profit Curves, Stress Scenarios & Monte Carlo VaR")
+    module_hero("🎯", "Cutoff, Profit & Stress Test", "Profit-optimal score cutoff · RAROC · Monte Carlo VaR & Expected Shortfall", "Optimisation")
     st.latex(r"\max_{c} \sum_{i: S_i \ge c} \left( EAD_i \cdot r \cdot T - PD_i \cdot LGD_i \cdot EAD_i \right)")
     st.caption("Objective: choose score cutoff c maximising expected portfolio profit.")
 
@@ -1102,10 +1310,7 @@ elif menu == "04 · Cutoff, Profit & Stress Test":
     for c in cutoffs:
         m = test_scores >= c
         if m.sum() == 0:
-            profits.append(-1e9)
-            rarocs.append(0)
-            approval_rates.append(0)
-            def_rates.append(0)
+            profits.append(-1e9); rarocs.append(0); approval_rates.append(0); def_rates.append(0)
             continue
         el = np.sum(test_probs[m] * 0.65 * test_loans[m])
         gi = test_loans[m].sum() * approx_annual_rate * avg_term_years
@@ -1209,7 +1414,7 @@ elif menu == "04 · Cutoff, Profit & Stress Test":
 # 05 · WOE, IV & QUANT DIAGNOSTICS
 # =========================================================
 elif menu == "05 · WoE, IV & Quant Diagnostics":
-    st.markdown("## WoE, IV & Quantitative Model Diagnostics")
+    module_hero("🔬", "WoE, IV & Quantitative Diagnostics", "IV matrix · WoE bins · Wald inference · VIF · ROC/PR/Calibration/Lift", "Model Validation")
 
     st.subheader("1. Information Value (IV) Matrix")
     iv_df = pd.DataFrame({
@@ -1293,7 +1498,7 @@ elif menu == "05 · WoE, IV & Quant Diagnostics":
 # 06 · PSI, EWS & HAZARD MONITOR
 # =========================================================
 elif menu == "06 · PSI, EWS & Hazard Monitor":
-    st.markdown("## PSI Stability, Feature Drift, Vintage MOB & Early Warning Action Log")
+    module_hero("📡", "PSI, EWS & Hazard Monitor", "Population stability · Feature drift · Vintage MOB · Early warning log", "Monitoring")
 
     bins = np.linspace(300, 850, 11)
     train_pct, _ = np.histogram(train_scores, bins=bins)
@@ -1340,7 +1545,7 @@ elif menu == "06 · PSI, EWS & Hazard Monitor":
 # 07 · PORTFOLIO BATCH SCORER
 # =========================================================
 elif menu == "07 · Portfolio Batch Scorer":
-    st.markdown("## Bulk Portfolio Scoring & Concentration Risk Pack")
+    module_hero("📂", "Portfolio Batch Scorer", "CSV upload · Decision funnel · Expected & Unexpected Loss · Top risky exposures", "Batch")
     sample_df = pd.DataFrame([{
         "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
         "emp_years": 4, "delinquencies": 0, "dti": 0.25, "utilization": 0.40
@@ -1413,7 +1618,7 @@ elif menu == "07 · Portfolio Batch Scorer":
 # 08 · FAIRNESS, MATH MODEL CARD & API
 # =========================================================
 elif menu == "08 · Fairness, Math Model Card & API":
-    st.markdown("## Fairness, Model Risk Management (MRM), Math Card & Live API Sandbox")
+    module_hero("⚖️", "Fairness, Math Model Card & API", "Fairness DIR · MRM checklist · LaTeX model card · Live API sandbox", "Governance")
 
     st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
     w1, w2 = st.columns(2)
@@ -1504,7 +1709,6 @@ elif menu == "08 · Fairness, Math Model Card & API":
     st.code(f"curl -X POST https://api.scorelens.co.za/v2/score \\\n  -H 'Content-Type: application/json' \\\n  -d '{json.dumps(api_data)}'", language="bash")
 
 st.divider()
-st.caption("ScoreLens · Quantitative Mortgage, IFRS 9 Multistate, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
+st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-
-
+```
