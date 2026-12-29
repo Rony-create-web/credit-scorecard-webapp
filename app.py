@@ -1,31 +1,4 @@
-Here is the **complete, full `app.py` code** with:
 
-### Major visual & layout upgrades:
-1. **More dynamic layout on every module**:
-   - **Glassmorphism cards** with hover lift + emerald glow.
-   - **Module Hero Banner** at the top of every page with an icon, title, subtitle, and status badge.
-   - **Animated KPI counters / cards** with gradient borders.
-   - **2×2 action / feature grid** with emerald glow on hover.
-   - **Chart containers** wrapped in bordered glass panels so every chart looks framed and professional.
-   - **Pill badges** for `IFRS 9 Stage 1/2/3`, `ROC-AUC CI`, `PSI` status.
-2. **More dynamic animated background**:
-   - **Floating emerald & cyan data grid** with pulsing nodes.
-   - **Rotating multi-layer radar rings** + **candlestick risk chart** + **flowing emerald/cyan waves**.
-   - **Live scanning line** sweeping horizontally across the background.
-   - **Floating particles** with varied colours (emerald, cyan, amber) and glow.
-   - **Ambient radial glow** behind the header and hero.
-3. **New features added**:
-   - **Live Animated Ticker Bar** under the header with key model metrics scrolling/marquee style.
-   - **Quick-Jump Navigation Buttons** at the top of Page 01 to jump directly to Scorecard / IFRS 9 / Cutoff / Diagnostics.
-   - **Interactive IFRS 9 Stage Pie/Bar** showing Stage 1/2/3 loan counts visually.
-   - **Enhanced Score Gauge** with gradient arc, glow, and centre score number.
-   - **Better chart styling**: all charts have titles, gridlines, legends with dark facecolour, and high-contrast neon colours.
-   - **Module transition logo overlay (1.1 s)** retained when switching modules.
-   - **Splash screen** restored to *"QUANT MORTGAGE & SHARED VALUE ENGINE"*.
-
-### Replace your entire `app.py` with this code:
-
-```python
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -1711,4 +1684,4 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-```
+
