@@ -1,4 +1,3 @@
-
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -506,7 +505,7 @@ def draw_score_gauge(score):
 
 def module_hero(icon, title, subtitle, badge=""):
     st.markdown(f"""
-<div class="module-hero">
+<div class="module-hero reveal">
     <div style="display:flex; align-items:center; gap:14px;">
         <div class="module-icon">{icon}</div>
         <div>
@@ -519,8 +518,8 @@ def module_hero(icon, title, subtitle, badge=""):
 """, unsafe_allow_html=True)
 
 
-def render_module_transition_logo(module_key):
-    """1.1s animated ScoreLens SL logo overlay shown when switching modules."""
+def render_logo_transition_and_sound(module_key):
+    """1.1 s animated ScoreLens SL logo overlay + aesthetic Web Audio shimmer chime."""
     st.markdown(f"""
 <style>
     @keyframes moduleFadeOut {{
@@ -570,31 +569,89 @@ def render_module_transition_logo(module_key):
     <div class="mod-title">SCORELENS</div>
     <div class="mod-sub">LOADING MODULE...</div>
 </div>
+
+<script>
+(function() {{
+    if (window.__scorelensSoundOn === false) return;
+    try {{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        // Soft emerald sci-fi shimmer chime (A major-ish)
+        const freqs = [523.25, 659.25, 783.99, 1046.50];
+        freqs.forEach((f, idx) => {{
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(f, now + idx * 0.055);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.045, now + idx * 0.055 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.42);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.055);
+            osc.stop(now + idx * 0.055 + 0.5);
+        }});
+    }} catch (e) {{}}
+}})();
+</script>
 """, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------
-# 4. CSS + ENHANCED ANIMATED BACKGROUND + SPLASH
+# 4. CSS + SCROLL REVEAL + AURORA + SOUND SETUP + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
+    /* SMOOTH SCROLL + SCROLLBAR */
+    html { scroll-behavior: smooth; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #081226; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #10B981, #38BDF8); border-radius: 8px; }
+
+    /* TOP SCROLL PROGRESS BAR */
+    #scroll-progress {
+        position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+        background: linear-gradient(90deg, #10B981, #38BDF8, #F59E0B);
+        z-index: 999997; box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+        transition: width 0.08s linear;
+    }
+
+    /* SCROLL REVEAL ANIMATION */
+    .reveal {
+        opacity: 0; transform: translateY(26px);
+        transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
     [data-testid="stHeader"] { background: transparent !important; }
 
-    /* ENHANCED DYNAMIC BACKGROUND */
+    /* AESTHETIC ANIMATED BACKGROUND */
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
         background:
-            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.20) 0%, transparent 38%),
-            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
-            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 38%),
+            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.20) 0%, transparent 42%),
+            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.09) 0%, transparent 50%),
             linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
+    .aurora {
+        position: absolute; inset: -30%;
+        background:
+            radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.16), transparent 45%),
+            radial-gradient(circle at 70% 65%, rgba(56, 189, 248, 0.14), transparent 45%);
+        filter: blur(60px);
+        animation: auroraMove 18s ease-in-out infinite alternate;
+    }
+    @keyframes auroraMove {
+        0%   { transform: translate3d(-2%, -1%, 0) scale(1.0); }
+        100% { transform: translate3d(2%, 2%, 0) scale(1.12); }
+    }
+
     .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
 
-    /* Rotating radar rings */
     .radar-ring {
         position: absolute; top: 50%; left: 50%;
         width: 620px; height: 620px; margin: -310px 0 0 -310px;
@@ -605,30 +662,15 @@ st.markdown("""
     .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.20); animation-duration: 70s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    /* Scanning laser line */
     .scan-line {
-        position: absolute;
-        left: 0; right: 0;
-        height: 2px;
+        position: absolute; left: 0; right: 0; height: 2px;
         background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), rgba(56, 189, 248, 0.85), rgba(16, 185, 129, 0.75), transparent);
         box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
-        animation: scanMove 7s linear infinite;
-        opacity: 0.55;
+        animation: scanMove 7s linear infinite; opacity: 0.55;
     }
-    @keyframes scanMove {
-        0%   { top: 0%; opacity: 0; }
-        10%  { opacity: 0.7; }
-        90%  { opacity: 0.7; }
-        100% { top: 100%; opacity: 0; }
-    }
+    @keyframes scanMove { 0% { top: 0%; opacity: 0; } 10% { opacity: 0.7; } 90% { opacity: 0.7; } 100% { top: 100%; opacity: 0; } }
 
-    /* Floating data grid dots */
-    .grid-dot {
-        position: absolute; width: 4px; height: 4px; border-radius: 50%;
-        background: #10B981; opacity: 0.5;
-        box-shadow: 0 0 8px #10B981;
-        animation: pulseDot 3s infinite ease-in-out;
-    }
+    .grid-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981; animation: pulseDot 3s infinite ease-in-out; }
     @keyframes pulseDot { 0%,100% { transform: scale(0.8); opacity: 0.25; } 50% { transform: scale(1.4); opacity: 0.9; } }
 
     .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
@@ -651,7 +693,7 @@ st.markdown("""
     /* SPLASH OVERLAY */
     .splash-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: splashFadeOut 0.9s ease-in-out 2.2s forwards; pointer-events: none; }
     .splash-logo-ring { animation: pulseGlow 1.8s infinite ease-in-out; filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65)); }
-    .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; }
+    .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; text-shadow: 0 0 22px rgba(16, 185, 129, 0.55); }
     .splash-sub { font-size: 0.95rem; letter-spacing: 3px; color: #10B981; font-weight: 700; margin-top: 6px; }
     .splash-bar { width: 200px; height: 4px; background: #1E3A5F; border-radius: 4px; margin-top: 24px; overflow: hidden; }
     .splash-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8); transform-origin: left; animation: loadBar 2.1s linear forwards; }
@@ -659,11 +701,10 @@ st.markdown("""
     @keyframes pulseGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
     @keyframes loadBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-    /* SIDEBAR */
     section[data-testid="stSidebar"] { background-color: rgba(14, 24, 45, 0.95); border-right: 1px solid #1E3A5F; }
     section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
 
-    /* TOP BRAND BAR */
+    /* TOP BRAND */
     .top-brand {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(90deg, rgba(17,28,51,0.97) 0%, rgba(22,37,68,0.97) 100%);
@@ -673,22 +714,13 @@ st.markdown("""
         backdrop-filter: blur(10px);
     }
     .brand-left { display: flex; align-items: center; gap: 16px; }
-    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
+    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; text-shadow: 0 0 18px rgba(16,185,129,0.45); }
     .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
     .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40); padding: 6px 14px; border-radius: 20px; }
 
-    /* LIVE TICKER */
-    .ticker-wrap {
-        overflow: hidden; white-space: nowrap;
-        background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95));
-        border: 1px solid #263B5E; border-radius: 10px;
-        padding: 8px 0; margin-bottom: 1.4rem;
-    }
-    .ticker {
-        display: inline-block; padding-left: 100%;
-        animation: tickerScroll 22s linear infinite;
-        font-size: 0.86rem; color: #CBD5E1; font-weight: 600;
-    }
+    /* TICKER */
+    .ticker-wrap { overflow: hidden; white-space: nowrap; background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95)); border: 1px solid #263B5E; border-radius: 10px; padding: 8px 0; margin-bottom: 1.4rem; }
+    .ticker { display: inline-block; padding-left: 100%; animation: tickerScroll 22s linear infinite; font-size: 0.86rem; color: #CBD5E1; font-weight: 600; }
     .ticker span { margin: 0 22px; color: #10B981; }
     @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
@@ -700,38 +732,34 @@ st.markdown("""
         border-radius: 16px; padding: 1.3rem 1.8rem; margin-bottom: 1.5rem;
         backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0,0,0,0.35);
     }
-    .module-icon {
-        width: 50px; height: 50px; border-radius: 12px;
-        display: flex; align-items: center; justify-content: center;
-        background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40);
-        font-size: 1.5rem;
-    }
+    .module-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40); font-size: 1.5rem; }
     .module-title { font-size: 1.55rem; font-weight: 900; color: #F8FAFC; line-height: 1.1; }
     .module-sub { font-size: 0.85rem; color: #94A3B8; margin-top: 4px; }
-    .module-badge {
-        font-size: 0.78rem; font-weight: 700; color: #10B981;
-        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
-        padding: 6px 14px; border-radius: 18px;
-    }
+    .module-badge { font-size: 0.78rem; font-weight: 700; color: #10B981; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); padding: 6px 14px; border-radius: 18px; }
 
     /* HERO BOX */
     .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
 
-    /* KPI PILLS */
+    /* KPI PILLS WITH SHINE HOVER */
     .kpi-pill {
         background: rgba(13,22,42,0.93);
         border: 1px solid #263B5E; border-left: 3px solid #10B981;
         border-radius: 12px; padding: 0.75rem 1rem;
         backdrop-filter: blur(8px); height: 100%; box-sizing: border-box;
-        transition: all 0.25s ease;
+        transition: all 0.25s ease; position: relative; overflow: hidden;
     }
+    .kpi-pill::after {
+        content: ""; position: absolute; top: 0; left: -120%; width: 60%; height: 100%;
+        background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent);
+        transition: left 0.6s ease;
+    }
+    .kpi-pill:hover::after { left: 120%; }
     .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
     .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
 
-    /* GLASS CARDS */
     .credit-card {
         background: rgba(20,31,58,0.94);
         border: 1px solid #334E73; border-top: 3px solid #10B981;
@@ -757,7 +785,6 @@ st.markdown("""
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
 
-    /* SIDEBAR RADIO AS GLOWING MENU CARDS */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
         border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
@@ -770,24 +797,19 @@ st.markdown("""
         border: 1px solid #10B981; color: #10B981 !important;
         box-shadow: 0 0 16px rgba(16,185,129,0.32);
     }
-
-    /* CHART WRAPPER */
-    .chart-panel {
-        background: rgba(14,24,45,0.85);
-        border: 1px solid #263B5E; border-radius: 14px;
-        padding: 0.8rem 1rem; margin-bottom: 1rem;
-        backdrop-filter: blur(6px);
-    }
 </style>
+
+<!-- Top Scroll Progress Bar -->
+<div id="scroll-progress"></div>
 """, unsafe_allow_html=True)
 
-# ENHANCED ANIMATED BACKGROUND HTML
+# Animated background
 st.markdown("""
 <div id="credit-anim-bg">
+<div class="aurora"></div>
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
 <div class="scan-line"></div>
 
-<!-- Pulsing grid dots -->
 <div class="grid-dot" style="top:12%; left:14%;"></div>
 <div class="grid-dot" style="top:22%; left:78%; animation-delay:1s;"></div>
 <div class="grid-dot" style="top:68%; left:20%; animation-delay:2s;"></div>
@@ -818,7 +840,42 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# SPLASH SCREEN (QUANT MORTGAGE & SHARED VALUE ENGINE)
+# Scroll-reveal + scroll progress observer
+st.markdown("""
+<script>
+(function() {
+    // Scroll progress bar
+    const progressBar = document.getElementById("scroll-progress");
+    if (progressBar) {
+        window.addEventListener("scroll", () => {
+            const doc = document.documentElement;
+            const scrollTop = doc.scrollTop || document.body.scrollTop;
+            const scrollHeight = doc.scrollHeight - doc.clientHeight;
+            const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+            progressBar.style.width = pct + "%";
+        });
+    }
+
+    // Reveal all major blocks / cards on scroll
+    const revealTargets = document.querySelectorAll(
+        ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .stPlotlyChart, .stDataFrame, .stForm"
+    );
+    revealTargets.forEach(el => el.classList.add("reveal"));
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("visible");
+            }
+        });
+    }, { threshold: 0.12 });
+
+    revealTargets.forEach(el => observer.observe(el));
+})();
+</script>
+""", unsafe_allow_html=True)
+
+# SPLASH SCREEN WITH SOUND
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -837,6 +894,30 @@ st.markdown("""
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
+
+<script>
+(function() {
+    if (window.__scorelensSoundOn === false) return;
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const freqs = [440, 554.37, 659.25, 880];
+        freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.07 + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.55);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.6);
+        });
+    } catch (e) {}
+})();
+</script>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
@@ -844,6 +925,11 @@ st.markdown("""
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
+    sound_on = st.toggle("🔊 Aesthetic Sound Effects", value=True)
+    st.markdown(
+        f"""<script>window.__scorelensSoundOn = {'true' if sound_on else 'false'};</script>""",
+        unsafe_allow_html=True
+    )
     menu = st.radio(
         "Navigation",
         [
@@ -868,15 +954,15 @@ with st.sidebar:
     st.metric("McFadden Pseudo-R²", f"{pseudo_r2:.3f}")
     st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
 
-# Module switch animation: 1.1 s overlay, unique key per module
+# Module switch animation + sound (1.1 s)
 module_key = menu.split("·")[0].strip().replace(" ", "_")
-render_module_transition_logo(module_key)
+render_logo_transition_and_sound(module_key)
 
 # ---------------------------------------------------------
 # 6. HEADER + LIVE TICKER
 # ---------------------------------------------------------
 st.markdown("""
-<div class="top-brand">
+<div class="top-brand reveal">
 <div class="brand-left">
 <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
 <defs><linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#0D9488"/></linearGradient></defs>
@@ -893,7 +979,7 @@ st.markdown("""
 <div class="brand-right">IFRS 9 · Vitality Pricing · NCA/POPIA</div>
 </div>
 
-<div class="ticker-wrap">
+<div class="ticker-wrap reveal">
   <div class="ticker">
     <span>● ROC-AUC 0.805 [95% CI 0.76–0.84]</span>
     <span>● Gini 0.610</span>
@@ -909,12 +995,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 7. PAGES
+# 7. PAGES (with .reveal classes for scroll animation)
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
     module_hero("📊", "Credit Intelligence Overview", "South African mortgage & credit risk decisioning overview", "Overview")
     st.markdown("""
-<div class="hero-box">
+<div class="hero-box reveal">
 <div class="hero-title">South African Mortgage & Credit Intelligence</div>
 <div class="hero-text">
 ScoreLens helps home-loan underwriters and banks evaluate bond affordability, IFRS 9 term-structure risk,
@@ -936,20 +1022,20 @@ price risk dynamically, optimise cutoff profitability, and explain every decisio
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
-    k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
+    k1.markdown('<div class="kpi-pill reveal"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill reveal"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
     st.write("")
     st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
     total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
@@ -993,17 +1079,17 @@ IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
     st.divider()
     st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">IFRS 9 Engine</div><div class="cap-val">Multistate Markov + ECL</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile reveal"><div class="cap-label">IFRS 9 Engine</div><div class="cap-val">Multistate Markov + ECL</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile reveal"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile reveal"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile reveal"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
 
     st.write("")
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile"><div class="cap-label">Fairness</div><div class="cap-val">DIR ≥ 0.80</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile"><div class="cap-label">Stress</div><div class="cap-val">1,000-draw Monte Carlo VaR</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile"><div class="cap-label">Macro</div><div class="cap-val">+1% SARB Rate → +8% PD</div></div>', unsafe_allow_html=True)
+    g1.markdown('<div class="cap-tile reveal"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
+    g2.markdown('<div class="cap-tile reveal"><div class="cap-label">Fairness</div><div class="cap-val">DIR ≥ 0.80</div></div>', unsafe_allow_html=True)
+    g3.markdown('<div class="cap-tile reveal"><div class="cap-label">Stress</div><div class="cap-val">1,000-draw Monte Carlo VaR</div></div>', unsafe_allow_html=True)
+    g4.markdown('<div class="cap-tile reveal"><div class="cap-label">Macro</div><div class="cap-val">+1% SARB Rate → +8% PD</div></div>', unsafe_allow_html=True)
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
@@ -1218,7 +1304,6 @@ elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
     total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
     st.success(f"**Total IFRS 9 ECL Provision (discounted at EIR {markov_eir:.1%}): R {total_ecl:,.0f}**")
 
-    # Stage pie chart
     fig_st, ax_st = plt.subplots(figsize=(4.8, 3.2))
     stage_labels = list(stage_counts.keys())
     stage_vals = list(stage_counts.values())
@@ -1596,9 +1681,9 @@ elif menu == "08 · Fairness, Math Model Card & API":
     st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
     w1, w2 = st.columns(2)
     with w1:
-        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
     with w2:
-        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
 
     cutoff_ref = 620
     df_fair = X_test.copy()
@@ -1684,4 +1769,3 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-
