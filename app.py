@@ -1037,6 +1037,17 @@ st.markdown("""
 </script>
 """, unsafe_allow_html=True)
 
+
+<div class="brand-logo-anim">
+  <div class="brand-logo-sweep"></div>
+  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  ...
+  <circle cx="32" cy="52" r="2.5" fill="#10B981">
+    <animate attributeName="r" values="2;3.2;2" dur="1.8s" repeatCount="indefinite"/>
+  </circle>
+  </svg>
+</div>
+
 # SPLASH SCREEN WITH SOUND
 st.markdown("""
 <div class="splash-overlay">
