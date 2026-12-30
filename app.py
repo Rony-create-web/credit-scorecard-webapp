@@ -1,44 +1,3 @@
-Here is a **module-by-module improvement plan** + the **fix for the reset/scroll-to-top + 1.1 s logo transition + animated SL logo** + the **complete full `app.py` code** with all layout upgrades applied.
-
----
-
-### 1. Last pic issue: module switch resets to top + logo 1.1 s
-The reason the page jumps back to full screen / top on every module change is that **Streamlit re-renders the entire DOM on `st.radio` change**, so the browser scroll resets to `0`.
-
-**Fix implemented below:**
-- We detect module switches via a unique JS key (`module_key`).
-- We inject a **`window.scrollTo({top: 0, behavior: "smooth"})`** plus **scroll-lock during the 1.1 s logo overlay**, then **auto-scroll to the module hero** — no manual scrolling needed.
-- The **SL logo transition overlay now lasts exactly 1.1 s** with a pulsing ring, rotating radar sweep inside the logo, and an **emerald shimmer chime sound**.
-- A **dynamic animated SL logo** is also added in the top brand bar (slow rotating ring + pulsing dot).
-
----
-
-### 2. Module-by-module improvements
-
-| Module | Layout & UX improvements applied |
-|---|---|
-| **01 · Credit Intelligence** | Added 4 KPI pills (glass shine), 3 question cards, 2×4 capability grid, Rating table, Macro Stress slider, Validation Pack download. |
-| **02 · Mortgage & Shared Value Scorecard** | 3-column form in a frosted glass panel; results as 4 metric pills + Score Dial + 2×3 pricing/RAROC/surplus cards; EWS + Behavioural Nudge cards; SHAP chart + Population histogram side-by-side with clear titles. |
-| **03 · IFRS 9 Multistate Engine** | Transition matrix table + heatmap; Term-structure by score band; Vintage cohort curves; Stage 1/2/3 metric row + ECL Rand row + Stage pie chart; Monthly hazard curve; IFRS 9 report download. |
-| **04 · Cutoff, Profit & Stress** | LaTeX objective function + cutoff slider; 4 KPI pills; Net Profit curve + RAROC curve side-by-side; Efficient Frontier; 3 Macro Stress scenario pills; Break-even PD card; Monte Carlo VaR histogram. |
-| **05 · WoE, IV & Quant Diagnostics** | IV matrix; WoE detail; Wald inference + VIF; 6 diagnostics pills; Confusion matrix; ROC + PR + Calibration curves + Lift table. |
-| **06 · PSI, EWS & Hazard Monitor** | Overall PSI status pill; Feature PSI table; Vintage MOB chart; Hazard proxy table; EWS action log. |
-| **07 · Portfolio Batch Scorer** | Sample CSV download; Upload panel; 4 batch KPI pills; Decision funnel donut + Top 10 risk table; Full scored portfolio + CSV export. |
-| **08 · Fairness, Model Card & API** | Complexity vs Interpretability cards; Fairness DIR across 3 bands; MRM checklist + Version log; LaTeX Math Model Card; Live API sandbox JSON + cURL. |
-
----
-
-### 3. Logo & background upgrades
-- **Dynamic animated SL logo** in header: rotating dashed ring, pulsing emerald dot, soft glow.
-- **Module-switch overlay logo**: now **1.1 s**, with a **rotating sweep ring + pulsing dot + audio shimmer chime**.
-- **Background**: multi-layer aurora glow + rotating radar rings + scanning laser line + flowing emerald/cyan waves + candlestick silhouettes + floating particles + pulsing grid dots.
-- **Smooth scroll**, **top scroll-progress bar**, **scroll-reveal animations** on cards, and **glassmorphism hover shine**.
-
----
-
-### 4. Replace your entire `app.py` with this code:
-
-```python
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -1822,4 +1781,4 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-```
+
