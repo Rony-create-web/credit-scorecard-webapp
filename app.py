@@ -1,4 +1,3 @@
-
 # Copyright (c) 2026 Rony. All rights reserved. Unauthorized copying prohibited.
 import streamlit as st
 import pandas as pd
@@ -574,141 +573,71 @@ def render_module_transition_logo(module_key):
 
 
 # ---------------------------------------------------------
-# 4. CSS + SCROLL REVEAL + AURORA + SOUND SETUP + SPLASH
+# 4. CSS + ENHANCED ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Smooth scrolling + custom neon scrollbar */
-    html { scroll-behavior: smooth; }
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: #081226; }
-    ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, #10B981, #38BDF8);
-        border-radius: 8px;
-        box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
-    }
-
-    /* Top scroll progress bar */
-    #scroll-progress {
-        position: fixed; top: 0; left: 0; height: 3px; width: 0%;
-        background: linear-gradient(90deg, #10B981, #38BDF8, #F59E0B);
-        z-index: 999997;
-        box-shadow: 0 0 14px rgba(16, 185, 129, 0.9);
-        transition: width 0.08s linear;
-    }
-
-    /* Scroll-reveal animation for cards and sections */
-    .reveal {
-        opacity: 0;
-        transform: translateY(26px);
-        transition: opacity 0.65s ease, transform 0.65s ease;
-    }
-    .reveal.visible {
-        opacity: 1;
-        transform: translateY(0);
-    }
-
-    /* Transparent Streamlit shell so animated bg shows */
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
     [data-testid="stHeader"] { background: transparent !important; }
 
-    /* Multi-layer dynamic background */
+    /* ENHANCED DYNAMIC BACKGROUND */
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
         background:
-            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 38%),
-            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.20) 0%, transparent 42%),
-            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.09) 0%, transparent 50%),
+            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.20) 0%, transparent 38%),
+            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
+            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
             linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
-
-    /* Aurora glow layer */
-    .aurora {
-        position: absolute; inset: -30%;
-        background:
-            radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.18), transparent 45%),
-            radial-gradient(circle at 70% 65%, rgba(56, 189, 248, 0.16), transparent 45%);
-        filter: blur(60px);
-        animation: auroraMove 18s ease-in-out infinite alternate;
-    }
-    @keyframes auroraMove {
-        0%   { transform: translate3d(-2%, -1%, 0) scale(1.0); }
-        100% { transform: translate3d(2%, 2%, 0) scale(1.12); }
-    }
-
-    .main, section.main, [data-testid="stAppViewContainer"] > .main {
-        position: relative; z-index: 2;
-    }
+    .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
 
     /* Rotating radar rings */
     .radar-ring {
         position: absolute; top: 50%; left: 50%;
         width: 620px; height: 620px; margin: -310px 0 0 -310px;
-        border-radius: 50%;
-        border: 2px dashed rgba(16, 185, 129, 0.34);
+        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.34);
         animation: spinSlow 28s linear infinite;
     }
-    .radar-ring.r2 {
-        width: 960px; height: 960px; margin: -480px 0 0 -480px;
-        border: 1.5px solid rgba(56, 189, 248, 0.26);
-        animation-direction: reverse;
-        animation-duration: 46s;
-    }
-    .radar-ring.r3 {
-        width: 1320px; height: 1320px; margin: -660px 0 0 -660px;
-        border: 1.5px dashed rgba(16, 185, 129, 0.20);
-        animation-duration: 70s;
-    }
+    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.26); animation-direction: reverse; animation-duration: 46s; }
+    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.20); animation-duration: 70s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     /* Scanning laser line */
     .scan-line {
-        position: absolute; left: 0; right: 0; height: 2px;
+        position: absolute;
+        left: 0; right: 0;
+        height: 2px;
         background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), rgba(56, 189, 248, 0.85), rgba(16, 185, 129, 0.75), transparent);
         box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
         animation: scanMove 7s linear infinite;
         opacity: 0.55;
     }
     @keyframes scanMove {
-        0% { top: 0%; opacity: 0; }
-        10% { opacity: 0.7; }
-        90% { opacity: 0.7; }
+        0%   { top: 0%; opacity: 0; }
+        10%  { opacity: 0.7; }
+        90%  { opacity: 0.7; }
         100% { top: 100%; opacity: 0; }
     }
 
-    /* Pulsing grid dots */
+    /* Floating data grid dots */
     .grid-dot {
         position: absolute; width: 4px; height: 4px; border-radius: 50%;
-        background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981;
+        background: #10B981; opacity: 0.5;
+        box-shadow: 0 0 8px #10B981;
         animation: pulseDot 3s infinite ease-in-out;
     }
-    @keyframes pulseDot {
-        0%, 100% { transform: scale(0.8); opacity: 0.25; }
-        50%      { transform: scale(1.4); opacity: 0.9; }
-    }
+    @keyframes pulseDot { 0%,100% { transform: scale(0.8); opacity: 0.25; } 50% { transform: scale(1.4); opacity: 0.9; } }
 
-    /* Flowing waves + candlesticks */
     .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
     .wave-a { animation: waveDrift 11s ease-in-out infinite alternate; }
     .wave-b { animation: waveDrift 17s ease-in-out infinite alternate-reverse; }
     .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
-    @keyframes waveDrift {
-        0%   { transform: translateX(-45px); }
-        100% { transform: translateX(45px); }
-    }
-    @keyframes candlePulse {
-        0%   { opacity: 0.62; }
-        100% { opacity: 1.0; }
-    }
+    @keyframes waveDrift { 0% { transform: translateX(-45px); } 100% { transform: translateX(45px); } }
+    @keyframes candlePulse { 0% { opacity: 0.62; } 100% { opacity: 1.0; } }
 
-    /* Floating credit particles */
-    .particle {
-        position: absolute; width: 6px; height: 6px; border-radius: 50%;
-        background: #10B981; box-shadow: 0 0 14px #10B981;
-        bottom: -20px; animation: floatUp 13s linear infinite;
-    }
+    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 14px #10B981; bottom: -20px; animation: floatUp 13s linear infinite; }
     .p1 { left: 8%; animation-delay: 0s; }
     .p2 { left: 22%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p3 { left: 38%; animation-delay: 1.5s; }
@@ -716,68 +645,24 @@ st.markdown("""
     .p5 { left: 72%; animation-delay: 2.5s; }
     .p6 { left: 88%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p7 { left: 95%; animation-delay: 4s; }
-    @keyframes floatUp {
-        0%   { transform: translateY(0) scale(0.8); opacity: 0; }
-        15%  { opacity: 0.95; }
-        85%  { opacity: 0.65; }
-        100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
-    }
+    @keyframes floatUp { 0% { transform: translateY(0) scale(0.8); opacity: 0; } 15% { opacity: 0.95; } 85% { opacity: 0.65; } 100% { transform: translateY(-105vh) scale(1.3); opacity: 0; } }
 
-    /* Splash overlay */
-    .splash-overlay {
-        position: fixed; inset: 0;
-        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
-        z-index: 999999;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
-        pointer-events: none;
-    }
-    .splash-logo-ring {
-        animation: pulseGlow 1.8s infinite ease-in-out;
-        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
-    }
-    .splash-title {
-        font-size: 2.6rem; font-weight: 900; letter-spacing: 6px;
-        color: #F8FAFC; margin-top: 18px;
-        text-shadow: 0 0 22px rgba(16, 185, 129, 0.55);
-    }
-    .splash-sub {
-        font-size: 0.95rem; letter-spacing: 3px; color: #10B981;
-        font-weight: 700; margin-top: 6px;
-    }
-    .splash-bar {
-        width: 200px; height: 4px; background: #1E3A5F;
-        border-radius: 4px; margin-top: 24px; overflow: hidden;
-    }
-    .splash-bar-fill {
-        width: 100%; height: 100%;
-        background: linear-gradient(90deg, #10B981, #38BDF8);
-        transform-origin: left;
-        animation: loadBar 2.1s linear forwards;
-    }
-    @keyframes splashFadeOut {
-        0%   { opacity: 1; visibility: visible; }
-        100% { opacity: 0; visibility: hidden; }
-    }
-    @keyframes pulseGlow {
-        0%, 100% { transform: scale(1); }
-        50%      { transform: scale(1.08); }
-    }
-    @keyframes loadBar {
-        from { transform: scaleX(0); }
-        to   { transform: scaleX(1); }
-    }
+    /* SPLASH OVERLAY */
+    .splash-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: splashFadeOut 0.9s ease-in-out 2.2s forwards; pointer-events: none; }
+    .splash-logo-ring { animation: pulseGlow 1.8s infinite ease-in-out; filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65)); }
+    .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; }
+    .splash-sub { font-size: 0.95rem; letter-spacing: 3px; color: #10B981; font-weight: 700; margin-top: 6px; }
+    .splash-bar { width: 200px; height: 4px; background: #1E3A5F; border-radius: 4px; margin-top: 24px; overflow: hidden; }
+    .splash-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8); transform-origin: left; animation: loadBar 2.1s linear forwards; }
+    @keyframes splashFadeOut { 0% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+    @keyframes pulseGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    @keyframes loadBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background-color: rgba(14, 24, 45, 0.95);
-        border-right: 1px solid #1E3A5F;
-    }
-    section[data-testid="stSidebar"] h1,
-    section[data-testid="stSidebar"] h2,
-    section[data-testid="stSidebar"] h3 { color: #10B981; }
+    /* SIDEBAR */
+    section[data-testid="stSidebar"] { background-color: rgba(14, 24, 45, 0.95); border-right: 1px solid #1E3A5F; }
+    section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
 
-    /* Header brand bar */
+    /* TOP BRAND BAR */
     .top-brand {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(90deg, rgba(17,28,51,0.97) 0%, rgba(22,37,68,0.97) 100%);
@@ -787,40 +672,11 @@ st.markdown("""
         backdrop-filter: blur(10px);
     }
     .brand-left { display: flex; align-items: center; gap: 16px; }
-    .brand-name {
-        font-size: 1.7rem; font-weight: 900; letter-spacing: 3px;
-        color: #F8FAFC; line-height: 1.05;
-        text-shadow: 0 0 18px rgba(16,185,129,0.45);
-    }
-    .brand-sub {
-        font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px;
-        font-weight: 800; margin-top: 4px;
-    }
-    .brand-right {
-        font-size: 0.88rem; color: #94A3B8; font-weight: 600;
-        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40);
-        padding: 6px 14px; border-radius: 20px;
-    }
+    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
+    .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
+    .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40); padding: 6px 14px; border-radius: 20px; }
 
-    /* Dynamic animated SL logo in header */
-    .brand-logo-anim {
-        position: relative; width: 56px; height: 56px;
-        display: flex; align-items: center; justify-content: center;
-    }
-    .brand-logo-sweep {
-        position: absolute; inset: -4px; border-radius: 50%;
-        border: 1.5px dashed rgba(16, 185, 129, 0.55);
-        animation: spinSlow 12s linear infinite;
-    }
-    .brand-logo-sweep::before {
-        content: ""; position: absolute; top: -3px; left: 50%;
-        width: 6px; height: 6px; border-radius: 50%;
-        background: #10B981; box-shadow: 0 0 10px #10B981;
-        transform: translateX(-50%);
-        animation: pulseDot 1.8s infinite ease-in-out;
-    }
-
-    /* Ticker */
+    /* LIVE TICKER */
     .ticker-wrap {
         overflow: hidden; white-space: nowrap;
         background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95));
@@ -833,12 +689,9 @@ st.markdown("""
         font-size: 0.86rem; color: #CBD5E1; font-weight: 600;
     }
     .ticker span { margin: 0 22px; color: #10B981; }
-    @keyframes tickerScroll {
-        0%   { transform: translateX(0); }
-        100% { transform: translateX(-100%); }
-    }
+    @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
-    /* Module hero */
+    /* MODULE HERO */
     .module-hero {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%);
@@ -860,120 +713,80 @@ st.markdown("""
         padding: 6px 14px; border-radius: 18px;
     }
 
-    /* Hero box */
-    .hero-box {
-        background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%);
-        border: 1px solid #2B4268; border-left: 5px solid #10B981;
-        border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem;
-        backdrop-filter: blur(10px);
-    }
+    /* HERO BOX */
+    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
 
-    /* KPI pills with glassmorphism hover shine */
+    /* KPI PILLS */
     .kpi-pill {
         background: rgba(13,22,42,0.93);
         border: 1px solid #263B5E; border-left: 3px solid #10B981;
         border-radius: 12px; padding: 0.75rem 1rem;
         backdrop-filter: blur(8px); height: 100%; box-sizing: border-box;
-        transition: all 0.25s ease; position: relative; overflow: hidden;
+        transition: all 0.25s ease;
     }
-    .kpi-pill::after {
-        content: ""; position: absolute; top: 0; left: -120%;
-        width: 60%; height: 100%;
-        background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent);
-        transition: left 0.6s ease;
-    }
-    .kpi-pill:hover::after { left: 120%; }
-    .kpi-pill:hover {
-        border-color: #10B981;
-        box-shadow: 0 0 18px rgba(16,185,129,0.30);
-        transform: translateY(-2px);
-    }
-    .kpi-pill .k-label {
-        font-size: 0.68rem; text-transform: uppercase;
-        letter-spacing: 0.9px; color: #94A3B8; font-weight: 700;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .kpi-pill .k-val {
-        font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px;
-    }
+    .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
+    .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
 
-    /* Glass credit cards */
+    /* GLASS CARDS */
     .credit-card {
         background: rgba(20,31,58,0.94);
         border: 1px solid #334E73; border-top: 3px solid #10B981;
         border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
-        transition: all 0.25s ease; backdrop-filter: blur(8px);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: all 0.25s ease; backdrop-filter: blur(8px);
     }
-    .credit-card:hover {
-        transform: translateY(-4px); border-color: #10B981;
-        box-shadow: 0 0 22px rgba(16,185,129,0.35);
-    }
-    .credit-card .label {
-        font-size: 0.75rem; text-transform: uppercase;
-        letter-spacing: 1.2px; color: #38BDF8; font-weight: 700;
-    }
-    .credit-card .value {
-        font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem;
-    }
+    .credit-card:hover { transform: translateY(-4px); border-color: #10B981; box-shadow: 0 0 22px rgba(16,185,129,0.35); }
+    .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
+    .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
 
-    /* Capability tiles */
     .cap-tile {
         background: rgba(13,22,42,0.93);
         border: 1px solid #263B5E; border-radius: 12px;
         padding: 1.1rem; text-align: center; backdrop-filter: blur(8px);
         transition: all 0.25s ease;
     }
-    .cap-tile:hover {
-        border-color: #10B981;
-        box-shadow: 0 0 18px rgba(16,185,129,0.35);
-        transform: translateY(-3px);
-    }
-    .cap-label {
-        font-size: 0.75rem; text-transform: uppercase;
-        letter-spacing: 1.1px; color: #94A3B8; font-weight: 600;
-    }
-    .cap-val {
-        font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem;
-    }
+    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.35); transform: translateY(-3px); }
+    .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
+    .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
 
-    /* Decision badges */
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
 
-    /* Sidebar menu cards */
+    /* SIDEBAR RADIO AS GLOWING MENU CARDS */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
         border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
         font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none !important; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-        border-color: #10B981; background: #23304F;
-        box-shadow: 0 0 12px rgba(16,185,129,0.25);
-    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; box-shadow: 0 0 12px rgba(16,185,129,0.25); }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
         background: linear-gradient(90deg, rgba(16,185,129,0.30) 0%, rgba(16,185,129,0.06) 100%);
         border: 1px solid #10B981; color: #10B981 !important;
         box-shadow: 0 0 16px rgba(16,185,129,0.32);
     }
-</style>
 
-<!-- Top Scroll Progress Bar -->
-<div id="scroll-progress"></div>
+    /* CHART WRAPPER */
+    .chart-panel {
+        background: rgba(14,24,45,0.85);
+        border: 1px solid #263B5E; border-radius: 14px;
+        padding: 0.8rem 1rem; margin-bottom: 1rem;
+        backdrop-filter: blur(6px);
+    }
+</style>
 """, unsafe_allow_html=True)
 
-# Dynamic animated background
+# ENHANCED ANIMATED BACKGROUND HTML
 st.markdown("""
 <div id="credit-anim-bg">
-<div class="aurora"></div>
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
 <div class="scan-line"></div>
 
+<!-- Pulsing grid dots -->
 <div class="grid-dot" style="top:12%; left:14%;"></div>
 <div class="grid-dot" style="top:22%; left:78%; animation-delay:1s;"></div>
 <div class="grid-dot" style="top:68%; left:20%; animation-delay:2s;"></div>
@@ -1004,51 +817,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# Scroll-reveal + scroll progress JS
-st.markdown("""
-<script>
-(function() {
-    const progressBar = document.getElementById("scroll-progress");
-    if (progressBar) {
-        window.addEventListener("scroll", () => {
-            const doc = document.documentElement;
-            const scrollTop = doc.scrollTop || document.body.scrollTop;
-            const scrollHeight = doc.scrollHeight - doc.clientHeight;
-            const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
-            progressBar.style.width = pct + "%";
-        });
-    }
-
-    const revealTargets = document.querySelectorAll(
-        ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .stPlotlyChart, .stDataFrame, .stForm"
-    );
-    revealTargets.forEach(el => el.classList.add("reveal"));
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add("visible");
-            }
-        });
-    }, { threshold: 0.12 });
-
-    revealTargets.forEach(el => observer.observe(el));
-})();
-</script>
-""", unsafe_allow_html=True)
-
-
-<div class="brand-logo-anim">
-  <div class="brand-logo-sweep"></div>
-  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  ...
-  <circle cx="32" cy="52" r="2.5" fill="#10B981">
-    <animate attributeName="r" values="2;3.2;2" dur="1.8s" repeatCount="indefinite"/>
-  </circle>
-  </svg>
-</div>
-
-# SPLASH SCREEN WITH SOUND
+# SPLASH SCREEN (QUANT MORTGAGE & SHARED VALUE ENGINE)
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -1067,30 +836,6 @@ st.markdown("""
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
-
-<script>
-(function() {
-    if (window.__scorelensSoundOn === false) return;
-    try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const now = ctx.currentTime;
-        const freqs = [440, 554.37, 659.25, 880];
-        freqs.forEach((f, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(f, now + idx * 0.07);
-            gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
-            gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.07 + 0.05);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.55);
-            osc.connect(gain);
-            osc.connect(ctx.destination);
-            osc.start(now + idx * 0.07);
-            osc.stop(now + idx * 0.07 + 0.6);
-        });
-    } catch (e) {}
-})();
-</script>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
@@ -1938,4 +1683,3 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-
