@@ -1781,4 +1781,3 @@ elif menu == "08 · Fairness, Math Model Card & API":
 st.divider()
 st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
-
