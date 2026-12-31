@@ -5,8 +5,8 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
-    roc_auc_score, roc_curve, precision_recall_curve, log_loss,
-    brier_score_loss, precision_score, recall_score, f1_score, confusion_matrix
+    roc_auc_score, log_loss, brier_score_loss,
+    precision_score, recall_score, f1_score, confusion_matrix
 )
 import matplotlib.pyplot as plt
 from scipy import stats
@@ -22,7 +22,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Global matplotlib dark neon style
 plt.rcParams.update({
     "figure.facecolor": "#0E182D",
     "axes.facecolor": "#0E182D",
@@ -93,17 +92,14 @@ def train_scorecard():
 
     X = df.drop("default", axis=1)
     y = df["default"]
-
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, stratify=y, random_state=42
     )
 
     binning_rules = {}
     iv_summary = {}
-    woe_detail_rows = []
     X_train_woe = pd.DataFrame(index=X_train.index)
     X_test_woe = pd.DataFrame(index=X_test.index)
-
     total_good = (y_train == 0).sum()
     total_bad = (y_train == 1).sum()
 
@@ -111,7 +107,6 @@ def train_scorecard():
         bins = pd.qcut(X_train[col], q=5, duplicates="drop", retbins=True)[1]
         train_bin = pd.cut(X_train[col], bins=bins, include_lowest=True)
         test_bin = pd.cut(X_test[col], bins=bins, include_lowest=True)
-
         woe_map = {}
         iv = 0.0
         for b in train_bin.cat.categories:
@@ -121,25 +116,14 @@ def train_scorecard():
             if good > 0 and bad > 0:
                 woe = np.log((good / total_good) / (bad / total_bad))
                 woe_map[b] = woe
-                iv_bin = (good / total_good - bad / total_bad) * woe
-                iv += iv_bin
-                woe_detail_rows.append({
-                    "Feature": col, "Bin": str(b),
-                    "Good": int(good), "Bad": int(bad),
-                    "%Good": round(good / total_good * 100, 2),
-                    "%Bad": round(bad / total_bad * 100, 2),
-                    "WoE": round(woe, 4),
-                    "IV_Contribution": round(iv_bin, 4)
-                })
+                iv += (good / total_good - bad / total_bad) * woe
             else:
                 woe_map[b] = 0.0
-
         X_train_woe[col] = train_bin.map(woe_map).astype(float)
         X_test_woe[col] = test_bin.map(woe_map).astype(float)
         binning_rules[col] = {"bins": bins, "woe_map": woe_map}
         iv_summary[col] = abs(iv)
 
-    woe_detail_df = pd.DataFrame(woe_detail_rows)
     X_train_woe = X_train_woe.fillna(0.0)
     X_test_woe = X_test_woe.fillna(0.0)
 
@@ -156,12 +140,10 @@ def train_scorecard():
     y_test_arr = y_test.values
     for _ in range(200):
         idx_b = rng_boot.integers(0, len(y_test_arr), len(y_test_arr))
-        if len(np.unique(y_test_arr[idx_b])) < 2:
-            continue
+        if len(np.unique(y_test_arr[idx_b])) < 2: continue
         boot_aucs.append(roc_auc_score(y_test_arr[idx_b], y_prob[idx_b]))
     auc_ci_low, auc_ci_high = np.percentile(boot_aucs, [2.5, 97.5])
 
-    # McFadden Pseudo-R2
     ll_model = -log_loss(y_test, y_prob, normalize=False)
     p_null = y_test.mean()
     ll_null = np.sum(y_test.values * np.log(p_null) + (1 - y_test.values) * np.log(1 - p_null))
@@ -173,56 +155,17 @@ def train_scorecard():
     precision = precision_score(y_test, y_pred_05, zero_division=0)
     recall = recall_score(y_test, y_pred_05, zero_division=0)
     f1 = f1_score(y_test, y_pred_05, zero_division=0)
-    cm = confusion_matrix(y_test, y_pred_05)
 
     df_eval = pd.DataFrame({"y": y_test.values, "p": y_prob}).sort_values("p", ascending=False)
     df_eval["cum_bad"] = (df_eval["y"] == 1).cumsum() / max(df_eval["y"].sum(), 1)
     df_eval["cum_good"] = (df_eval["y"] == 0).cumsum() / max((df_eval["y"] == 0).sum(), 1)
     ks = (df_eval["cum_bad"] - df_eval["cum_good"]).abs().max()
 
-    # Decile Lift / Gain
-    df_lift = pd.DataFrame({"y": y_test.values, "p": y_prob}).sort_values("p", ascending=False).reset_index(drop=True)
-    df_lift["decile"] = pd.qcut(df_lift.index, q=10, labels=[10, 9, 8, 7, 6, 5, 4, 3, 2, 1]).astype(int)
-    lift_df = df_lift.groupby("decile").agg(Count=("y", "count"), Bad=("y", "sum"), Avg_PD=("p", "mean")).sort_index(ascending=False)
-    lift_df["Bad_Rate (%)"] = (lift_df["Bad"] / lift_df["Count"] * 100).round(2)
-    lift_df["Cum_Bad_Capture (%)"] = (lift_df["Bad"].cumsum() / max(lift_df["Bad"].sum(), 1) * 100).round(1)
-    lift_df["Lift"] = (lift_df["Bad_Rate (%)"] / (y_test.mean() * 100)).round(2)
-
-    # Hosmer-Lemeshow test
     hl_df = pd.DataFrame({"y": y_test.values, "p": y_prob})
     hl_df["group"] = pd.qcut(hl_df["p"], q=10, duplicates="drop")
     hl_g = hl_df.groupby("group", observed=False).agg(obs_bad=("y", "sum"), exp_bad=("p", "sum"), n=("y", "count"))
     hl_stat = (((hl_g["obs_bad"] - hl_g["exp_bad"]) ** 2) / np.maximum(hl_g["exp_bad"] * (1 - hl_g["exp_bad"] / np.maximum(hl_g["n"], 1)), 1e-6)).sum()
     hl_pval = 1 - stats.chi2.cdf(hl_stat, df=max(len(hl_g) - 2, 1))
-
-    # Wald inference
-    X_mat = np.column_stack([np.ones(len(X_train_woe)), X_train_woe.values])
-    p_hat = lr.predict_proba(X_train_woe)[:, 1]
-    W = p_hat * (1 - p_hat)
-    XtWX = X_mat.T @ (X_mat * W[:, None]) + np.eye(X_mat.shape[1]) * 1e-4
-    cov = np.linalg.inv(XtWX)
-    se = np.sqrt(np.diag(cov))[1:]
-    coefs = lr.coef_[0]
-    z_stats = coefs / np.maximum(se, 1e-9)
-    p_vals = 2 * (1 - stats.norm.cdf(np.abs(z_stats)))
-    ci_low = coefs - 1.96 * se
-    ci_high = coefs + 1.96 * se
-    coef_table = pd.DataFrame({
-        "Feature": X_train_woe.columns,
-        "Beta (WoE coef)": np.round(coefs, 4),
-        "Std Error": np.round(se, 4),
-        "z-stat": np.round(z_stats, 3),
-        "p-value": np.round(p_vals, 4),
-        "95% CI Low": np.round(ci_low, 4),
-        "95% CI High": np.round(ci_high, 4),
-    })
-
-    # VIF
-    vif_vals = []
-    corr_inv = np.linalg.pinv(X_train_woe.corr().values)
-    for i, col in enumerate(X_train_woe.columns):
-        vif_vals.append({"Feature": col, "VIF": round(float(corr_inv[i, i]), 3)})
-    vif_df = pd.DataFrame(vif_vals)
 
     train_scores = []
     for _, row in X_train_woe.iterrows():
@@ -243,57 +186,17 @@ def train_scorecard():
     test_probs = np.array(test_probs)
     test_loans = np.array(test_loans)
 
-    bands = pd.cut(test_scores, bins=[300, 580, 650, 720, 850], labels=["<580", "580-649", "650-719", "720+"])
-    hazard_df = pd.DataFrame({"ScoreBand": bands, "Default": y_test.values}).groupby("ScoreBand", observed=False)["Default"].mean().reset_index()
-    hazard_df["AnnualisedHazardProxy (%)"] = (hazard_df["Default"] / 3.0 * 100).round(2)
-
-    cal_df = pd.DataFrame({"y": y_test.values, "p": y_prob})
-    cal_df["bin"] = pd.qcut(cal_df["p"], q=10, duplicates="drop")
-    cal_summary = cal_df.groupby("bin", observed=False).agg(
-        Predicted_PD=("p", "mean"), Actual_Default=("y", "mean"), Count=("y", "count")
-    ).reset_index(drop=True)
-
-    # Vintage MOB cumulative default curves
-    mob_rows = []
-    rng = np.random.default_rng(7)
-    for band_name in ["<580", "580-649", "650-719", "720+"]:
-        idx_band = np.where(bands == band_name)[0]
-        if len(idx_band) == 0:
-            continue
-        band_pd = test_probs[idx_band].mean()
-        cum = 0.0
-        for mob in range(1, 13):
-            inc = band_pd * (1.6 if mob <= 6 else 0.6) / 12.0 * rng.uniform(0.8, 1.2)
-            cum += inc
-            mob_rows.append({"ScoreBand": band_name, "MOB": mob, "CumDefault (%)": round(min(cum, 0.99) * 100, 2)})
-    vintage_df = pd.DataFrame(mob_rows)
-
-    # PSI by feature
-    psi_feature_rows = []
-    for col in X_train_woe.columns:
-        hist_tr, _ = np.histogram(X_train_woe[col], bins=5)
-        hist_te, _ = np.histogram(X_test_woe[col], bins=5)
-        tr_p = np.maximum(hist_tr / max(hist_tr.sum(), 1), 0.0001)
-        te_p = np.maximum(hist_te / max(hist_te.sum(), 1), 0.0001)
-        f_psi = np.sum((te_p - tr_p) * np.log(te_p / tr_p))
-        psi_feature_rows.append({"Feature": col, "Feature PSI": round(float(f_psi), 4)})
-    psi_feature_df = pd.DataFrame(psi_feature_rows)
-
     return (
         lr, binning_rules, auc, auc_ci_low, auc_ci_high, gini, ks, brier, logloss,
-        precision, recall, f1, cm, pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe,
-        iv_summary, woe_detail_df, coef_table, vif_df, lift_df, train_scores,
-        test_scores, test_probs, test_loans, hazard_df, cal_summary, vintage_df,
-        psi_feature_df, X_test, y_test.values
+        precision, recall, f1, pseudo_r2, hl_stat, hl_pval, X_train_woe,
+        iv_summary, train_scores, test_scores, test_probs, test_loans, X_test, y_test.values
     )
 
 
 (
     lr, binning_rules, auc, auc_ci_low, auc_ci_high, gini, ks, brier, logloss,
-    precision, recall, f1, cm, pseudo_r2, hl_stat, hl_pval, X_train_woe, X_test_woe,
-    iv_summary, woe_detail_df, coef_table, vif_df, lift_df, train_scores,
-    test_scores, test_probs, test_loans, hazard_df, cal_summary, vintage_df,
-    psi_feature_df, X_test, y_test
+    precision, recall, f1, pseudo_r2, hl_stat, hl_pval, background_woe,
+    iv_summary, train_scores, test_scores, test_probs, test_loans, X_test, y_test
 ) = train_scorecard()
 
 
@@ -390,7 +293,6 @@ def module_hero(icon, title, subtitle, badge=""):
 
 
 def render_logo_transition_and_sound(module_key, sound_on=True):
-    """1.1 s animated ScoreLens SL logo overlay + auto scroll-to-top + shimmer chime."""
     st.markdown(f"""
 <style>
     @keyframes moduleFadeOut {{
@@ -399,13 +301,11 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
         100% {{ opacity: 0; visibility: hidden; }}
     }}
     @keyframes modRingSpin {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
-
     #module-transition-logo-{module_key} {{
         position: fixed; inset: 0; z-index: 999998;
         background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        animation: moduleFadeOut 1.1s ease-in-out forwards;
-        pointer-events: none;
+        animation: moduleFadeOut 1.1s ease-in-out forwards; pointer-events: none;
     }}
     #module-transition-logo-{module_key} .mod-logo-ring {{
         animation: pulseGlow 1.2s infinite ease-in-out;
@@ -418,8 +318,7 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
     }}
     #module-transition-logo-{module_key} .mod-title {{
         font-size: 1.9rem; font-weight: 900; letter-spacing: 5px;
-        color: #F8FAFC; margin-top: 18px;
-        text-shadow: 0 0 18px rgba(16,185,129,0.55);
+        color: #F8FAFC; margin-top: 18px; text-shadow: 0 0 18px rgba(16,185,129,0.55);
     }}
     #module-transition-logo-{module_key} .mod-sub {{
         font-size: 0.82rem; letter-spacing: 2px; color: #10B981; font-weight: 700; margin-top: 4px;
@@ -429,46 +328,35 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
     <div class="mod-sweep-ring"></div>
     <div class="mod-logo-ring">
         <svg width="96" height="96" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="modGrad{module_key}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#10B981"/>
-              <stop offset="100%" stop-color="#0D9488"/>
-            </linearGradient>
-          </defs>
+          <defs><linearGradient id="modGrad{module_key}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#0D9488"/>
+          </linearGradient></defs>
           <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#modGrad{module_key})" stroke-width="3"/>
           <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
           <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-          <circle cx="32" cy="52" r="2.5" fill="#10B981">
-            <animate attributeName="r" values="2;3.4;2" dur="1.1s" repeatCount="indefinite"/>
-          </circle>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
         </svg>
     </div>
     <div class="mod-title">SCORELENS</div>
     <div class="mod-sub">LOADING MODULE...</div>
 </div>
-
 <script>
 (function() {{
     try {{ window.scrollTo({{ top: 0, behavior: "smooth" }}); }} catch(e) {{ window.scrollTo(0, 0); }}
-
     if ({'true' if sound_on else 'false'} === false) return;
     if (window.__scorelensSoundOn === false) return;
     try {{
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const now = ctx.currentTime;
-        const freqs = [523.25, 659.25, 783.99, 1046.50];
-        freqs.forEach((f, idx) => {{
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
+        [523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {{
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = "sine";
             osc.frequency.setValueAtTime(f, now + idx * 0.055);
             gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
             gain.gain.exponentialRampToValueAtTime(0.045, now + idx * 0.055 + 0.04);
             gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.42);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + idx * 0.055);
-            osc.stop(now + idx * 0.055 + 0.5);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now + idx * 0.055); osc.stop(now + idx * 0.055 + 0.5);
         }});
     }} catch (e) {{}}
 }})();
@@ -477,139 +365,79 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
 
 
 # ---------------------------------------------------------
-# 4. CSS + SCROLL REVEAL + AURORA + SOUND SETUP + SPLASH
+# 4. CSS + DYNAMIC SCROLL + ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Smooth scrolling + custom neon scrollbar */
     html { scroll-behavior: smooth; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: #081226; }
-    ::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, #10B981, #38BDF8);
-        border-radius: 8px;
-        box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
-    }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #10B981, #38BDF8); border-radius: 8px; box-shadow: 0 0 10px rgba(16,185,129,0.45); }
 
-    /* Top scroll progress bar */
     #scroll-progress {
         position: fixed; top: 0; left: 0; height: 3px; width: 0%;
         background: linear-gradient(90deg, #10B981, #38BDF8, #F59E0B);
-        z-index: 999997;
-        box-shadow: 0 0 14px rgba(16, 185, 129, 0.9);
+        z-index: 999997; box-shadow: 0 0 14px rgba(16,185,129,0.9);
         transition: width 0.08s linear;
     }
 
-    /* Scroll-reveal animation */
-    .reveal {
-        opacity: 0;
-        transform: translateY(28px) scale(0.985);
-        transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-                    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .reveal.visible {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+    .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.65s ease, transform 0.65s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
 
-    /* Transparent Streamlit shell */
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
     [data-testid="stHeader"] { background: transparent !important; }
 
-    /* Dynamic multi-layer background */
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
         background:
-            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 38%),
-            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.20) 0%, transparent 42%),
-            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.09) 0%, transparent 50%),
+            radial-gradient(circle at 15% 15%, rgba(16,185,129,0.22) 0%, transparent 38%),
+            radial-gradient(circle at 85% 80%, rgba(56,189,248,0.20) 0%, transparent 42%),
+            radial-gradient(circle at 50% 45%, rgba(16,185,129,0.09) 0%, transparent 50%),
             linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
-
-    /* Aurora glow layer */
     .aurora {
         position: absolute; inset: -30%;
         background:
-            radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.18), transparent 45%),
-            radial-gradient(circle at 70% 65%, rgba(56, 189, 248, 0.16), transparent 45%);
+            radial-gradient(circle at 30% 30%, rgba(16,185,129,0.18), transparent 45%),
+            radial-gradient(circle at 70% 65%, rgba(56,189,248,0.16), transparent 45%);
         filter: blur(60px);
         animation: auroraMove 18s ease-in-out infinite alternate;
     }
-    @keyframes auroraMove {
-        0%   { transform: translate3d(-2%, -1%, 0) scale(1.0); }
-        100% { transform: translate3d(2%, 2%, 0) scale(1.12); }
-    }
+    @keyframes auroraMove { 0% { transform: translate3d(-2%,-1%,0) scale(1.0); } 100% { transform: translate3d(2%,2%,0) scale(1.12); } }
 
-    .main, section.main, [data-testid="stAppViewContainer"] > .main {
-        position: relative; z-index: 2;
-    }
+    .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
 
-    /* Rotating radar rings */
     .radar-ring {
         position: absolute; top: 50%; left: 50%;
         width: 620px; height: 620px; margin: -310px 0 0 -310px;
-        border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.34);
+        border-radius: 50%; border: 2px dashed rgba(16,185,129,0.34);
         animation: spinSlow 28s linear infinite;
     }
-    .radar-ring.r2 {
-        width: 960px; height: 960px; margin: -480px 0 0 -480px;
-        border: 1.5px solid rgba(56, 189, 248, 0.26);
-        animation-direction: reverse; animation-duration: 46s;
-    }
-    .radar-ring.r3 {
-        width: 1320px; height: 1320px; margin: -660px 0 0 -660px;
-        border: 1.5px dashed rgba(16, 185, 129, 0.20);
-        animation-duration: 70s;
-    }
+    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56,189,248,0.26); animation-direction: reverse; animation-duration: 46s; }
+    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16,185,129,0.20); animation-duration: 70s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    /* Scanning laser line */
     .scan-line {
         position: absolute; left: 0; right: 0; height: 2px;
-        background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), rgba(56, 189, 248, 0.85), rgba(16, 185, 129, 0.75), transparent);
-        box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
+        background: linear-gradient(90deg, transparent, rgba(16,185,129,0.75), rgba(56,189,248,0.85), rgba(16,185,129,0.75), transparent);
+        box-shadow: 0 0 18px rgba(16,185,129,0.65);
         animation: scanMove 7s linear infinite; opacity: 0.55;
     }
-    @keyframes scanMove {
-        0% { top: 0%; opacity: 0; }
-        10% { opacity: 0.7; }
-        90% { opacity: 0.7; }
-        100% { top: 100%; opacity: 0; }
-    }
+    @keyframes scanMove { 0% { top: 0%; opacity: 0; } 10% { opacity: 0.7; } 90% { opacity: 0.7; } 100% { top: 100%; opacity: 0; } }
 
-    /* Pulsing grid dots */
-    .grid-dot {
-        position: absolute; width: 4px; height: 4px; border-radius: 50%;
-        background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981;
-        animation: pulseDot 3s infinite ease-in-out;
-    }
-    @keyframes pulseDot {
-        0%, 100% { transform: scale(0.8); opacity: 0.25; }
-        50%      { transform: scale(1.4); opacity: 0.9; }
-    }
+    .grid-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981; animation: pulseDot 3s infinite ease-in-out; }
+    @keyframes pulseDot { 0%,100% { transform: scale(0.8); opacity: 0.25; } 50% { transform: scale(1.4); opacity: 0.9; } }
 
-    /* Flowing waves + candlesticks */
     .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
     .wave-a { animation: waveDrift 11s ease-in-out infinite alternate; }
     .wave-b { animation: waveDrift 17s ease-in-out infinite alternate-reverse; }
     .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
-    @keyframes waveDrift {
-        0%   { transform: translateX(-45px); }
-        100% { transform: translateX(45px); }
-    }
-    @keyframes candlePulse {
-        0%   { opacity: 0.62; }
-        100% { opacity: 1.0; }
-    }
+    @keyframes waveDrift { 0% { transform: translateX(-45px); } 100% { transform: translateX(45px); } }
+    @keyframes candlePulse { 0% { opacity: 0.62; } 100% { opacity: 1.0; } }
 
-    /* Floating credit particles */
-    .particle {
-        position: absolute; width: 6px; height: 6px; border-radius: 50%;
-        background: #10B981; box-shadow: 0 0 14px #10B981;
-        bottom: -20px; animation: floatUp 13s linear infinite;
-    }
+    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 14px #10B981; bottom: -20px; animation: floatUp 13s linear infinite; }
     .p1 { left: 8%; animation-delay: 0s; }
     .p2 { left: 22%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p3 { left: 38%; animation-delay: 1.5s; }
@@ -617,68 +445,21 @@ st.markdown("""
     .p5 { left: 72%; animation-delay: 2.5s; }
     .p6 { left: 88%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p7 { left: 95%; animation-delay: 4s; }
-    @keyframes floatUp {
-        0%   { transform: translateY(0) scale(0.8); opacity: 0; }
-        15%  { opacity: 0.95; }
-        85%  { opacity: 0.65; }
-        100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
-    }
+    @keyframes floatUp { 0% { transform: translateY(0) scale(0.8); opacity: 0; } 15% { opacity: 0.95; } 85% { opacity: 0.65; } 100% { transform: translateY(-105vh) scale(1.3); opacity: 0; } }
 
-    /* Splash overlay */
-    .splash-overlay {
-        position: fixed; inset: 0;
-        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
-        z-index: 999999;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
-        pointer-events: none;
-    }
-    .splash-logo-ring {
-        animation: pulseGlow 1.8s infinite ease-in-out;
-        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
-    }
-    .splash-title {
-        font-size: 2.6rem; font-weight: 900; letter-spacing: 6px;
-        color: #F8FAFC; margin-top: 18px;
-        text-shadow: 0 0 22px rgba(16, 185, 129, 0.55);
-    }
-    .splash-sub {
-        font-size: 0.95rem; letter-spacing: 3px; color: #10B981;
-        font-weight: 700; margin-top: 6px;
-    }
-    .splash-bar {
-        width: 200px; height: 4px; background: #1E3A5F;
-        border-radius: 4px; margin-top: 24px; overflow: hidden;
-    }
-    .splash-bar-fill {
-        width: 100%; height: 100%;
-        background: linear-gradient(90deg, #10B981, #38BDF8);
-        transform-origin: left;
-        animation: loadBar 2.1s linear forwards;
-    }
-    @keyframes splashFadeOut {
-        0%   { opacity: 1; visibility: visible; }
-        100% { opacity: 0; visibility: hidden; }
-    }
-    @keyframes pulseGlow {
-        0%, 100% { transform: scale(1); }
-        50%      { transform: scale(1.08); }
-    }
-    @keyframes loadBar {
-        from { transform: scaleX(0); }
-        to   { transform: scaleX(1); }
-    }
+    .splash-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: splashFadeOut 0.9s ease-in-out 2.2s forwards; pointer-events: none; }
+    .splash-logo-ring { animation: pulseGlow 1.8s infinite ease-in-out; filter: drop-shadow(0 0 22px rgba(16,185,129,0.65)); }
+    .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; text-shadow: 0 0 22px rgba(16,185,129,0.55); }
+    .splash-sub { font-size: 0.95rem; letter-spacing: 3px; color: #10B981; font-weight: 700; margin-top: 6px; }
+    .splash-bar { width: 200px; height: 4px; background: #1E3A5F; border-radius: 4px; margin-top: 24px; overflow: hidden; }
+    .splash-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8); transform-origin: left; animation: loadBar 2.1s linear forwards; }
+    @keyframes splashFadeOut { 0% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+    @keyframes pulseGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    @keyframes loadBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background-color: rgba(14, 24, 45, 0.95);
-        border-right: 1px solid #1E3A5F;
-    }
-    section[data-testid="stSidebar"] h1,
-    section[data-testid="stSidebar"] h2,
-    section[data-testid="stSidebar"] h3 { color: #10B981; }
+    section[data-testid="stSidebar"] { background-color: rgba(14,24,45,0.95); border-right: 1px solid #1E3A5F; }
+    section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
 
-    /* Header brand bar */
     .top-brand {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(90deg, rgba(17,28,51,0.97) 0%, rgba(22,37,68,0.97) 100%);
@@ -688,203 +469,71 @@ st.markdown("""
         backdrop-filter: blur(10px);
     }
     .brand-left { display: flex; align-items: center; gap: 16px; }
-    .brand-name {
-        font-size: 1.7rem; font-weight: 900; letter-spacing: 3px;
-        color: #F8FAFC; line-height: 1.05;
-        text-shadow: 0 0 18px rgba(16,185,129,0.45);
-    }
-    .brand-sub {
-        font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px;
-        font-weight: 800; margin-top: 4px;
-    }
-    .brand-right {
-        font-size: 0.88rem; color: #94A3B8; font-weight: 600;
-        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40);
-        padding: 6px 14px; border-radius: 20px;
-    }
+    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; text-shadow: 0 0 18px rgba(16,185,129,0.45); }
+    .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
+    .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40); padding: 6px 14px; border-radius: 20px; }
 
-    /* Dynamic animated SL logo in header */
-    .brand-logo-anim {
-        position: relative; width: 56px; height: 56px;
-        display: flex; align-items: center; justify-content: center;
-    }
-    .brand-logo-sweep {
-        position: absolute; inset: -4px; border-radius: 50%;
-        border: 1.5px dashed rgba(16, 185, 129, 0.55);
-        animation: spinSlow 12s linear infinite;
-    }
-    .brand-logo-sweep::before {
-        content: ""; position: absolute; top: -3px; left: 50%;
-        width: 6px; height: 6px; border-radius: 50%;
-        background: #10B981; box-shadow: 0 0 10px #10B981;
-        transform: translateX(-50%);
-        animation: pulseDot 1.8s infinite ease-in-out;
-    }
+    .brand-logo-anim { position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+    .brand-logo-sweep { position: absolute; inset: -4px; border-radius: 50%; border: 1.5px dashed rgba(16,185,129,0.55); animation: spinSlow 12s linear infinite; }
+    .brand-logo-sweep::before { content: ""; position: absolute; top: -3px; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 10px #10B981; transform: translateX(-50%); animation: pulseDot 1.8s infinite ease-in-out; }
 
-    /* Ticker */
-    .ticker-wrap {
-        overflow: hidden; white-space: nowrap;
-        background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95));
-        border: 1px solid #263B5E; border-radius: 10px;
-        padding: 8px 0; margin-bottom: 1.4rem;
-    }
-    .ticker {
-        display: inline-block; padding-left: 100%;
-        animation: tickerScroll 22s linear infinite;
-        font-size: 0.86rem; color: #CBD5E1; font-weight: 600;
-    }
+    .ticker-wrap { overflow: hidden; white-space: nowrap; background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95)); border: 1px solid #263B5E; border-radius: 10px; padding: 8px 0; margin-bottom: 1.4rem; }
+    .ticker { display: inline-block; padding-left: 100%; animation: tickerScroll 22s linear infinite; font-size: 0.86rem; color: #CBD5E1; font-weight: 600; }
     .ticker span { margin: 0 22px; color: #10B981; }
-    @keyframes tickerScroll {
-        0%   { transform: translateX(0); }
-        100% { transform: translateX(-100%); }
-    }
+    @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
-    /* Module hero */
-    .module-hero {
-        display: flex; align-items: center; justify-content: space-between;
-        background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%);
-        border: 1px solid #2B4268; border-left: 5px solid #10B981;
-        border-radius: 16px; padding: 1.3rem 1.8rem; margin-bottom: 1.5rem;
-        backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0,0,0,0.35);
-    }
-    .module-icon {
-        width: 50px; height: 50px; border-radius: 12px;
-        display: flex; align-items: center; justify-content: center;
-        background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40);
-        font-size: 1.5rem;
-    }
+    .module-hero { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 16px; padding: 1.3rem 1.8rem; margin-bottom: 1.5rem; backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0,0,0,0.35); }
+    .module-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40); font-size: 1.5rem; }
     .module-title { font-size: 1.55rem; font-weight: 900; color: #F8FAFC; line-height: 1.1; }
     .module-sub { font-size: 0.85rem; color: #94A3B8; margin-top: 4px; }
-    .module-badge {
-        font-size: 0.78rem; font-weight: 700; color: #10B981;
-        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35);
-        padding: 6px 14px; border-radius: 18px;
-    }
+    .module-badge { font-size: 0.78rem; font-weight: 700; color: #10B981; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); padding: 6px 14px; border-radius: 18px; }
 
-    /* Hero box */
-    .hero-box {
-        background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%);
-        border: 1px solid #2B4268; border-left: 5px solid #10B981;
-        border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem;
-        backdrop-filter: blur(10px);
-    }
+    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
 
-    /* KPI pills */
-    .kpi-pill {
-        background: rgba(13,22,42,0.93);
-        border: 1px solid #263B5E; border-left: 3px solid #10B981;
-        border-radius: 12px; padding: 0.75rem 1rem;
-        backdrop-filter: blur(8px); height: 100%; box-sizing: border-box;
-        transition: all 0.25s ease; position: relative; overflow: hidden;
-    }
-    .kpi-pill::after {
-        content: ""; position: absolute; top: 0; left: -120%;
-        width: 60%; height: 100%;
-        background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent);
-        transition: left 0.6s ease;
-    }
+    .kpi-pill { background: rgba(13,22,42,0.93); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 12px; padding: 0.75rem 1rem; backdrop-filter: blur(8px); height: 100%; box-sizing: border-box; transition: all 0.25s ease; position: relative; overflow: hidden; }
+    .kpi-pill::after { content: ""; position: absolute; top: 0; left: -120%; width: 60%; height: 100%; background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent); transition: left 0.6s ease; }
     .kpi-pill:hover::after { left: 120%; }
-    .kpi-pill:hover {
-        border-color: #10B981;
-        box-shadow: 0 0 18px rgba(16,185,129,0.30);
-        transform: translateY(-2px);
-    }
-    .kpi-pill .k-label {
-        font-size: 0.68rem; text-transform: uppercase;
-        letter-spacing: 0.9px; color: #94A3B8; font-weight: 700;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .kpi-pill .k-val {
-        font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px;
-    }
+    .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
+    .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
 
-    /* Glass credit cards */
-    .credit-card {
-        background: rgba(20,31,58,0.94);
-        border: 1px solid #334E73; border-top: 3px solid #10B981;
-        border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
-        transition: all 0.25s ease; backdrop-filter: blur(8px);
-    }
-    .credit-card:hover {
-        transform: translateY(-4px); border-color: #10B981;
-        box-shadow: 0 0 22px rgba(16,185,129,0.35);
-    }
-    .credit-card .label {
-        font-size: 0.75rem; text-transform: uppercase;
-        letter-spacing: 1.2px; color: #38BDF8; font-weight: 700;
-    }
-    .credit-card .value {
-        font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem;
-    }
+    .credit-card { background: rgba(20,31,58,0.94); border: 1px solid #334E73; border-top: 3px solid #10B981; border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: all 0.25s ease; backdrop-filter: blur(8px); }
+    .credit-card:hover { transform: translateY(-4px); border-color: #10B981; box-shadow: 0 0 22px rgba(16,185,129,0.35); }
+    .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
+    .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
 
-    /* Capability tiles */
-    .cap-tile {
-        background: rgba(13,22,42,0.93);
-        border: 1px solid #263B5E; border-radius: 12px;
-        padding: 1.1rem; text-align: center; backdrop-filter: blur(8px);
-        transition: all 0.25s ease;
-    }
-    .cap-tile:hover {
-        border-color: #10B981;
-        box-shadow: 0 0 18px rgba(16,185,129,0.35);
-        transform: translateY(-3px);
-    }
-    .cap-label {
-        font-size: 0.75rem; text-transform: uppercase;
-        letter-spacing: 1.1px; color: #94A3B8; font-weight: 600;
-    }
-    .cap-val {
-        font-size: 1.15rem; font-weight: 800; color: #10B981; margin-top: 0.3rem;
-    }
-    .cap-desc {
-        font-size: 0.78rem; color: #94A3B8; margin-top: 0.35rem; line-height: 1.35;
-    }
+    .cap-tile { background: rgba(13,22,42,0.93); border: 1px solid #263B5E; border-radius: 12px; padding: 1.1rem; text-align: center; backdrop-filter: blur(8px); transition: all 0.25s ease; }
+    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.35); transform: translateY(-3px); }
+    .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
+    .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
 
-    /* Decision badges */
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
 
-    /* Sidebar menu cards */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label {
-        background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
-        border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
-        font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex;
-    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label { background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important; font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none !important; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-        border-color: #10B981; background: #23304F;
-        box-shadow: 0 0 12px rgba(16,185,129,0.25);
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
-        background: linear-gradient(90deg, rgba(16,185,129,0.30) 0%, rgba(16,185,129,0.06) 100%);
-        border: 1px solid #10B981; color: #10B981 !important;
-        box-shadow: 0 0 16px rgba(16,185,129,0.32);
-    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; box-shadow: 0 0 12px rgba(16,185,129,0.25); }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) { background: linear-gradient(90deg, rgba(16,185,129,0.30) 0%, rgba(16,185,129,0.06) 100%); border: 1px solid #10B981; color: #10B981 !important; box-shadow: 0 0 16px rgba(16,185,129,0.32); }
 </style>
 
-<!-- Top Scroll Progress Bar -->
 <div id="scroll-progress"></div>
 """, unsafe_allow_html=True)
 
-# Dynamic animated background
 st.markdown("""
 <div id="credit-anim-bg">
 <div class="aurora"></div>
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
 <div class="scan-line"></div>
-
 <div class="grid-dot" style="top:12%; left:14%;"></div>
 <div class="grid-dot" style="top:22%; left:78%; animation-delay:1s;"></div>
 <div class="grid-dot" style="top:68%; left:20%; animation-delay:2s;"></div>
 <div class="grid-dot" style="top:80%; left:62%; animation-delay:1.5s;"></div>
 <div class="grid-dot" style="top:35%; left:88%; animation-delay:0.6s;"></div>
 <div class="grid-dot" style="top:48%; left:6%; animation-delay:2.4s;"></div>
-
 <svg class="risk-svg-layer" viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <linearGradient id="waveGradA" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10B981" stop-opacity="0.52"/><stop offset="50%" stop-color="#38BDF8" stop-opacity="0.42"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.52"/></linearGradient>
@@ -908,12 +557,10 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# Scroll-reveal + scroll progress + parallax background shift
 st.markdown("""
 <script>
 (function() {
     const progressBar = document.getElementById("scroll-progress");
-    const animBg = document.getElementById("credit-anim-bg");
     if (progressBar) {
         window.addEventListener("scroll", () => {
             const doc = document.documentElement;
@@ -921,32 +568,20 @@ st.markdown("""
             const scrollHeight = doc.scrollHeight - doc.clientHeight;
             const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
             progressBar.style.width = pct + "%";
-            // subtle parallax shift of background
-            if (animBg) {
-                animBg.style.transform = `translateY(${scrollTop * -0.05}px)`;
-            }
         });
     }
-
     const revealTargets = document.querySelectorAll(
         ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .stPlotlyChart, .stDataFrame, .stForm"
     );
     revealTargets.forEach(el => el.classList.add("reveal"));
-
     const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add("visible");
-            }
-        });
+        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add("visible"); });
     }, { threshold: 0.12 });
-
     revealTargets.forEach(el => observer.observe(el));
 })();
 </script>
 """, unsafe_allow_html=True)
 
-# SPLASH SCREEN WITH SOUND
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -965,26 +600,21 @@ st.markdown("""
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
-
 <script>
 (function() {
     if (window.__scorelensSoundOn === false) return;
     try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const now = ctx.currentTime;
-        const freqs = [440, 554.37, 659.25, 880];
-        freqs.forEach((f, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
+        [440, 554.37, 659.25, 880].forEach((f, idx) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = "triangle";
             osc.frequency.setValueAtTime(f, now + idx * 0.07);
             gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
             gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.07 + 0.05);
             gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.55);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + idx * 0.07);
-            osc.stop(now + idx * 0.07 + 0.6);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(now + idx * 0.07); osc.stop(now + idx * 0.07 + 0.6);
         });
     } catch (e) {}
 })();
@@ -992,7 +622,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR (5 MODULES ONLY)
+# 5. SIDEBAR (5 ESSENTIAL MODULES ONLY)
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -1022,7 +652,7 @@ module_key = menu.split("·")[0].strip().replace(" ", "_")
 render_logo_transition_and_sound(module_key, sound_on=sound_on)
 
 # ---------------------------------------------------------
-# 6. HEADER + LIVE TICKER
+# 6. HEADER + TICKER
 # ---------------------------------------------------------
 st.markdown("""
 <div class="top-brand reveal">
@@ -1034,9 +664,7 @@ st.markdown("""
   <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
   <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
   <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-  <circle cx="32" cy="52" r="2.5" fill="#10B981">
-    <animate attributeName="r" values="2;3.2;2" dur="1.8s" repeatCount="indefinite"/>
-  </circle>
+  <circle cx="32" cy="52" r="2.5" fill="#10B981"><animate attributeName="r" values="2;3.2;2" dur="1.8s" repeatCount="indefinite"/></circle>
   </svg>
 </div>
 <div>
@@ -1065,16 +693,25 @@ st.markdown("""
 # 7. PAGES
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
-    module_hero("📊", "Credit Intelligence Overview", "South African mortgage & credit risk decisioning overview", "Overview")
+    module_hero("📊", "Credit Intelligence Overview", "Simple explanation for anyone new to credit scoring", "Overview")
     st.markdown("""
 <div class="hero-box reveal">
-<div class="hero-title">South African Mortgage & Credit Intelligence</div>
+<div class="hero-title">What does ScoreLens actually do?</div>
 <div class="hero-text">
-ScoreLens helps home-loan underwriters and banks evaluate bond affordability, price risk dynamically,
-optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
+ScoreLens helps a bank decide whether to approve a home loan.  
+It looks at the applicant's income, debts, credit use, and payment history, then gives a simple credit score (300–850), explains the reasons in plain English, and estimates the bank's expected profit or loss in Rand.
 </div>
 </div>
 """, unsafe_allow_html=True)
+
+    st.markdown("### How it works — in 3 simple steps")
+    s1, s2, s3 = st.columns(3)
+    with s1:
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 1 — Read the profile</div><div class="value">Income, debts, credit use</div><p>The app looks at monthly income, existing debt (DTI), credit utilisation, employment years, and past delinquencies.</p></div>', unsafe_allow_html=True)
+    with s2:
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 2 — Score the risk</div><div class="value">300–850 score + chance of default</div><p>A bank-standard statistical scorecard converts the profile into a credit score and a probability of default (PD).</p></div>', unsafe_allow_html=True)
+    with s3:
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 3 — Recommend action</div><div class="value">Approve · Review · Decline</div><p>The app applies NCA affordability rules, suggests a fair interest rate, recommends a deposit if needed, and explains why.</p></div>', unsafe_allow_html=True)
 
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
@@ -1088,11 +725,15 @@ optimise cutoff profitability, and explain every decision under <b>NCA affordabi
     qp = np.maximum(qp / qp.sum(), 0.0001)
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
+    st.write("")
+    st.markdown("### Simple dashboard — what you are looking at")
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown('<div class="kpi-pill reveal"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill reveal"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
+
+    st.caption("DTI = how much of income goes to debt. PSI < 0.10 means the model is stable.")
 
     st.write("")
     st.markdown("### What your bond scorecard isn’t telling you")
@@ -1140,21 +781,20 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
-    # SIMPLIFIED, EASY-TO-UNDERSTAND CORE CAPABILITIES
     st.divider()
-    st.markdown("### Core Capabilities (Simple Explanation)")
+    st.markdown("### Core Capabilities — in plain English")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile reveal"><div class="cap-label">Smart Scoring</div><div class="cap-val">300–850 Score</div><div class="cap-desc">Turns applicant data into one easy-to-read credit score, like a school mark for creditworthiness.</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile reveal"><div class="cap-label">Affordability</div><div class="cap-val">Monthly Bond Check</div><div class="cap-desc">Checks if the applicant can actually afford the monthly home-loan payment after other debts.</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile reveal"><div class="cap-label">Fair Pricing</div><div class="cap-val">Risk-Based Interest</div><div class="cap-desc">Safer applicants get lower rates; riskier applicants get higher rates or a request for a bigger deposit.</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile reveal"><div class="cap-label">Clear Decisions</div><div class="cap-val">Approve / Review / Decline</div><div class="cap-desc">Gives a clear recommendation plus the exact reasons behind it under NCA rules.</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile reveal"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Risk Margin</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile reveal"><div class="cap-label">Affordability</div><div class="cap-val">Real Bond Instalment</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile reveal"><div class="cap-label">Profit Goal</div><div class="cap-val">Best Approval Cutoff</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile reveal"><div class="cap-label">Fairness</div><div class="cap-val">NCA / POPIA Ready</div></div>', unsafe_allow_html=True)
 
     st.write("")
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile reveal"><div class="cap-label">Accuracy</div><div class="cap-val">0.805 AUC</div><div class="cap-desc">How well the scorecard separates good borrowers from bad borrowers.</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile reveal"><div class="cap-label">Trust</div><div class="cap-val">Fairness Check</div><div class="cap-desc">Confirms different age/income groups are treated consistently (DIR ≥ 0.80).</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile reveal"><div class="cap-label">Stress</div><div class="cap-val">1,000 Simulations</div><div class="cap-desc">Simulates the portfolio 1,000 times to estimate worst-case profit loss (VaR).</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile reveal"><div class="cap-label">Stability</div><div class="cap-val">PSI 0.007</div><div class="cap-desc">Very low drift — the model is still behaving the same as when it was trained.</div></div>', unsafe_allow_html=True)
+    g1.markdown('<div class="cap-tile reveal"><div class="cap-label">Explainable</div><div class="cap-val">Why the score moved</div></div>', unsafe_allow_html=True)
+    g2.markdown('<div class="cap-tile reveal"><div class="cap-label">Fair</div><div class="cap-val">Equal treatment check</div></div>', unsafe_allow_html=True)
+    g3.markdown('<div class="cap-tile reveal"><div class="cap-label">Stress Tested</div><div class="cap-val">1,000 Monte Carlo runs</div></div>', unsafe_allow_html=True)
+    g4.markdown('<div class="cap-tile reveal"><div class="cap-label">Macro Aware</div><div class="cap-val">+1% rate → +8% PD</div></div>', unsafe_allow_html=True)
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
