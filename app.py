@@ -297,135 +297,6 @@ def train_scorecard():
 ) = train_scorecard()
 
 
-# ---------------------------------------------------------
-# 2B. IFRS 9 MULTISTATE MARKOV & SURVIVAL ENGINE (CACHED)
-# ---------------------------------------------------------
-@st.cache_resource
-def run_markov_panel():
-    rng = np.random.default_rng(2026)
-    n_loans = 5000
-    horizon = 60
-
-    score_band = rng.choice(["<580", "580-649", "650-719", "720+"], size=n_loans, p=[0.18, 0.25, 0.30, 0.27])
-    vintage = rng.choice([2021, 2022, 2023, 2024], size=n_loans, p=[0.20, 0.25, 0.30, 0.25])
-    ead = rng.normal(1_200_000, 400_000, n_loans).clip(300_000, 3_000_000)
-    lgd = rng.uniform(0.45, 0.75, n_loans)
-    eir = 0.115
-
-    base_transition = {
-        "<580":    {"p_12": 0.055, "p_13": 0.025, "p_14": 0.020},
-        "580-649": {"p_12": 0.030, "p_13": 0.010, "p_14": 0.025},
-        "650-719": {"p_12": 0.015, "p_13": 0.004, "p_14": 0.030},
-        "720+":    {"p_12": 0.006, "p_13": 0.001, "p_14": 0.035},
-    }
-
-    states_panel = np.zeros((n_loans, horizon), dtype=int)
-    counts = np.zeros((4, 4), dtype=int)
-
-    for i in range(n_loans):
-        state = 0
-        bp = base_transition[score_band[i]]
-        for t in range(horizon):
-            states_panel[i, t] = state
-            if state == 3 or state == 2:
-                continue
-
-            if state == 0:
-                r = rng.random()
-                if r < bp["p_13"]: new_state = 2
-                elif r < bp["p_13"] + bp["p_12"]: new_state = 1
-                elif r < bp["p_13"] + bp["p_12"] + bp["p_14"]: new_state = 3
-                else: new_state = 0
-            elif state == 1:
-                r = rng.random()
-                if r < 0.35: new_state = 0
-                elif r < 0.50: new_state = 2
-                else: new_state = 1
-            else:
-                new_state = state
-
-            counts[state, new_state] += 1
-            state = new_state
-
-    trans_matrix = np.zeros((4, 4))
-    for s in range(4):
-        row_sum = counts[s].sum()
-        if row_sum > 0:
-            trans_matrix[s] = counts[s] / row_sum
-    trans_matrix[2] = [0, 0, 1, 0]
-    trans_matrix[3] = [0, 0, 0, 1]
-
-    term_struct = []
-    for band in ["<580", "580-649", "650-719", "720+"]:
-        idx = np.where(score_band == band)[0]
-        if len(idx) == 0: continue
-        sub = states_panel[idx]
-        for t in range(horizon):
-            cum_def = (sub[:, :t+1] == 2).any(axis=1).mean()
-            term_struct.append({"ScoreBand": band, "Month": t+1, "CumDefault %": round(cum_def*100, 3)})
-    term_df = pd.DataFrame(term_struct)
-
-    vintage_df_list = []
-    for v in sorted(np.unique(vintage)):
-        idx = np.where(vintage == v)[0]
-        sub = states_panel[idx]
-        for t in range(horizon):
-            cum_def = (sub[:, :t+1] == 2).any(axis=1).mean()
-            vintage_df_list.append({"Vintage": v, "Month": t+1, "CumDefault %": round(cum_def*100, 3)})
-    vintage_term_df = pd.DataFrame(vintage_df_list)
-
-    snapshot = states_panel[:, 11]
-    s1_mask = snapshot == 0
-    s2_mask = snapshot == 1
-    s3_mask = snapshot == 2
-
-    pd_12m = term_df[term_df["Month"] == 12].set_index("ScoreBand")["CumDefault %"].mean() / 100
-    pd_lifetime = term_df[term_df["Month"] == 60].set_index("ScoreBand")["CumDefault %"].mean() / 100
-
-    def discounted_ecl(pd_val, lgd_arr, ead_arr, months):
-        t = np.arange(1, months + 1)
-        disc = (1 + eir / 12) ** t
-        avg_disc = np.mean(1 / disc)
-        return np.sum(pd_val * lgd_arr * ead_arr * avg_disc)
-
-    ecl_stage1 = discounted_ecl(pd_12m, lgd[s1_mask], ead[s1_mask], 12) if s1_mask.sum() > 0 else 0
-    ecl_stage2 = discounted_ecl(pd_lifetime, lgd[s2_mask], ead[s2_mask], 60) if s2_mask.sum() > 0 else 0
-    ecl_stage3 = np.sum(lgd[s3_mask] * ead[s3_mask]) if s3_mask.sum() > 0 else 0
-
-    hazard_rows = []
-    for band in ["<580", "580-649", "650-719", "720+"]:
-        idx = np.where(score_band == band)[0]
-        if len(idx) == 0: continue
-        sub = states_panel[idx]
-        for t in range(1, horizon):
-            at_risk = (sub[:, t-1] != 2).sum()
-            defaults = ((sub[:, t-1] != 2) & (sub[:, t] == 2)).sum()
-            hazard = defaults / max(at_risk, 1)
-            hazard_rows.append({"ScoreBand": band, "Month": t, "Monthly Hazard %": round(hazard*100, 4)})
-    hazard_df_markov = pd.DataFrame(hazard_rows)
-
-    stage_counts = {
-        "Stage 1 (Performing)": int(s1_mask.sum()),
-        "Stage 2 (SICR / Delinquent)": int(s2_mask.sum()),
-        "Stage 3 (Default / Impaired)": int(s3_mask.sum()),
-    }
-
-    return trans_matrix, term_df, vintage_term_df, hazard_df_markov, stage_counts, ecl_stage1, ecl_stage2, ecl_stage3, eir
-
-
-(
-    markov_trans,
-    term_struct_df,
-    vintage_term_df,
-    hazard_markov_df,
-    stage_counts,
-    ecl_stage1,
-    ecl_stage2,
-    ecl_stage3,
-    markov_eir
-) = run_markov_panel()
-
-
 def score_applicant(input_dict):
     input_df = pd.DataFrame([input_dict])
     input_woe = pd.DataFrame(index=[0])
@@ -505,7 +376,7 @@ def draw_score_gauge(score):
 
 def module_hero(icon, title, subtitle, badge=""):
     st.markdown(f"""
-<div class="module-hero">
+<div class="module-hero reveal">
     <div style="display:flex; align-items:center; gap:14px;">
         <div class="module-icon">{icon}</div>
         <div>
@@ -518,8 +389,8 @@ def module_hero(icon, title, subtitle, badge=""):
 """, unsafe_allow_html=True)
 
 
-def render_module_transition_logo(module_key):
-    """1.1s animated ScoreLens SL logo overlay shown when switching modules."""
+def render_logo_transition_and_sound(module_key, sound_on=True):
+    """1.1 s animated ScoreLens SL logo overlay + auto scroll-to-top + shimmer chime."""
     st.markdown(f"""
 <style>
     @keyframes moduleFadeOut {{
@@ -527,15 +398,12 @@ def render_module_transition_logo(module_key):
         72%  {{ opacity: 1; visibility: visible; }}
         100% {{ opacity: 0; visibility: hidden; }}
     }}
+    @keyframes modRingSpin {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
+
     #module-transition-logo-{module_key} {{
-        position: fixed;
-        inset: 0;
-        z-index: 999998;
+        position: fixed; inset: 0; z-index: 999998;
         background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
         animation: moduleFadeOut 1.1s ease-in-out forwards;
         pointer-events: none;
     }}
@@ -543,17 +411,24 @@ def render_module_transition_logo(module_key):
         animation: pulseGlow 1.2s infinite ease-in-out;
         filter: drop-shadow(0 0 20px rgba(16, 185, 129, 0.75));
     }}
+    #module-transition-logo-{module_key} .mod-sweep-ring {{
+        position: absolute; width: 150px; height: 150px; border-radius: 50%;
+        border: 2px dashed rgba(16, 185, 129, 0.45);
+        animation: modRingSpin 2.4s linear infinite;
+    }}
     #module-transition-logo-{module_key} .mod-title {{
         font-size: 1.9rem; font-weight: 900; letter-spacing: 5px;
-        color: #F8FAFC; margin-top: 14px;
+        color: #F8FAFC; margin-top: 18px;
+        text-shadow: 0 0 18px rgba(16,185,129,0.55);
     }}
     #module-transition-logo-{module_key} .mod-sub {{
         font-size: 0.82rem; letter-spacing: 2px; color: #10B981; font-weight: 700; margin-top: 4px;
     }}
 </style>
 <div id="module-transition-logo-{module_key}">
+    <div class="mod-sweep-ring"></div>
     <div class="mod-logo-ring">
-        <svg width="92" height="92" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg width="96" height="96" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="modGrad{module_key}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#10B981"/>
@@ -563,35 +438,113 @@ def render_module_transition_logo(module_key):
           <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#modGrad{module_key})" stroke-width="3"/>
           <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
           <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-          <circle cx="32" cy="52" r="2.5" fill="#10B981"/>
+          <circle cx="32" cy="52" r="2.5" fill="#10B981">
+            <animate attributeName="r" values="2;3.4;2" dur="1.1s" repeatCount="indefinite"/>
+          </circle>
         </svg>
     </div>
     <div class="mod-title">SCORELENS</div>
     <div class="mod-sub">LOADING MODULE...</div>
 </div>
+
+<script>
+(function() {{
+    try {{ window.scrollTo({{ top: 0, behavior: "smooth" }}); }} catch(e) {{ window.scrollTo(0, 0); }}
+
+    if ({'true' if sound_on else 'false'} === false) return;
+    if (window.__scorelensSoundOn === false) return;
+    try {{
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.50];
+        freqs.forEach((f, idx) => {{
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(f, now + idx * 0.055);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.045, now + idx * 0.055 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.42);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.055);
+            osc.stop(now + idx * 0.055 + 0.5);
+        }});
+    }} catch (e) {{}}
+}})();
+</script>
 """, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------
-# 4. CSS + ENHANCED ANIMATED BACKGROUND + SPLASH
+# 4. CSS + SCROLL REVEAL + AURORA + SOUND SETUP + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
+    /* Smooth scrolling + custom neon scrollbar */
+    html { scroll-behavior: smooth; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #081226; }
+    ::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, #10B981, #38BDF8);
+        border-radius: 8px;
+        box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
+    }
+
+    /* Top scroll progress bar */
+    #scroll-progress {
+        position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+        background: linear-gradient(90deg, #10B981, #38BDF8, #F59E0B);
+        z-index: 999997;
+        box-shadow: 0 0 14px rgba(16, 185, 129, 0.9);
+        transition: width 0.08s linear;
+    }
+
+    /* Scroll-reveal animation */
+    .reveal {
+        opacity: 0;
+        transform: translateY(28px) scale(0.985);
+        transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    /* Transparent Streamlit shell */
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
     [data-testid="stHeader"] { background: transparent !important; }
 
-    /* ENHANCED DYNAMIC BACKGROUND */
+    /* Dynamic multi-layer background */
     #credit-anim-bg {
         position: fixed; inset: 0; width: 100vw; height: 100vh;
         z-index: 0; pointer-events: none; overflow: hidden;
         background:
-            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.20) 0%, transparent 38%),
-            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
-            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+            radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 38%),
+            radial-gradient(circle at 85% 80%, rgba(56, 189, 248, 0.20) 0%, transparent 42%),
+            radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.09) 0%, transparent 50%),
             linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
-    .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
+
+    /* Aurora glow layer */
+    .aurora {
+        position: absolute; inset: -30%;
+        background:
+            radial-gradient(circle at 30% 30%, rgba(16, 185, 129, 0.18), transparent 45%),
+            radial-gradient(circle at 70% 65%, rgba(56, 189, 248, 0.16), transparent 45%);
+        filter: blur(60px);
+        animation: auroraMove 18s ease-in-out infinite alternate;
+    }
+    @keyframes auroraMove {
+        0%   { transform: translate3d(-2%, -1%, 0) scale(1.0); }
+        100% { transform: translate3d(2%, 2%, 0) scale(1.12); }
+    }
+
+    .main, section.main, [data-testid="stAppViewContainer"] > .main {
+        position: relative; z-index: 2;
+    }
 
     /* Rotating radar rings */
     .radar-ring {
@@ -600,44 +553,63 @@ st.markdown("""
         border-radius: 50%; border: 2px dashed rgba(16, 185, 129, 0.34);
         animation: spinSlow 28s linear infinite;
     }
-    .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56, 189, 248, 0.26); animation-direction: reverse; animation-duration: 46s; }
-    .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16, 185, 129, 0.20); animation-duration: 70s; }
+    .radar-ring.r2 {
+        width: 960px; height: 960px; margin: -480px 0 0 -480px;
+        border: 1.5px solid rgba(56, 189, 248, 0.26);
+        animation-direction: reverse; animation-duration: 46s;
+    }
+    .radar-ring.r3 {
+        width: 1320px; height: 1320px; margin: -660px 0 0 -660px;
+        border: 1.5px dashed rgba(16, 185, 129, 0.20);
+        animation-duration: 70s;
+    }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     /* Scanning laser line */
     .scan-line {
-        position: absolute;
-        left: 0; right: 0;
-        height: 2px;
+        position: absolute; left: 0; right: 0; height: 2px;
         background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), rgba(56, 189, 248, 0.85), rgba(16, 185, 129, 0.75), transparent);
         box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
-        animation: scanMove 7s linear infinite;
-        opacity: 0.55;
+        animation: scanMove 7s linear infinite; opacity: 0.55;
     }
     @keyframes scanMove {
-        0%   { top: 0%; opacity: 0; }
-        10%  { opacity: 0.7; }
-        90%  { opacity: 0.7; }
+        0% { top: 0%; opacity: 0; }
+        10% { opacity: 0.7; }
+        90% { opacity: 0.7; }
         100% { top: 100%; opacity: 0; }
     }
 
-    /* Floating data grid dots */
+    /* Pulsing grid dots */
     .grid-dot {
         position: absolute; width: 4px; height: 4px; border-radius: 50%;
-        background: #10B981; opacity: 0.5;
-        box-shadow: 0 0 8px #10B981;
+        background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981;
         animation: pulseDot 3s infinite ease-in-out;
     }
-    @keyframes pulseDot { 0%,100% { transform: scale(0.8); opacity: 0.25; } 50% { transform: scale(1.4); opacity: 0.9; } }
+    @keyframes pulseDot {
+        0%, 100% { transform: scale(0.8); opacity: 0.25; }
+        50%      { transform: scale(1.4); opacity: 0.9; }
+    }
 
+    /* Flowing waves + candlesticks */
     .risk-svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1.0; }
     .wave-a { animation: waveDrift 11s ease-in-out infinite alternate; }
     .wave-b { animation: waveDrift 17s ease-in-out infinite alternate-reverse; }
     .candle-group { animation: candlePulse 4s ease-in-out infinite alternate; }
-    @keyframes waveDrift { 0% { transform: translateX(-45px); } 100% { transform: translateX(45px); } }
-    @keyframes candlePulse { 0% { opacity: 0.62; } 100% { opacity: 1.0; } }
+    @keyframes waveDrift {
+        0%   { transform: translateX(-45px); }
+        100% { transform: translateX(45px); }
+    }
+    @keyframes candlePulse {
+        0%   { opacity: 0.62; }
+        100% { opacity: 1.0; }
+    }
 
-    .particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #10B981; box-shadow: 0 0 14px #10B981; bottom: -20px; animation: floatUp 13s linear infinite; }
+    /* Floating credit particles */
+    .particle {
+        position: absolute; width: 6px; height: 6px; border-radius: 50%;
+        background: #10B981; box-shadow: 0 0 14px #10B981;
+        bottom: -20px; animation: floatUp 13s linear infinite;
+    }
     .p1 { left: 8%; animation-delay: 0s; }
     .p2 { left: 22%; animation-delay: 3s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p3 { left: 38%; animation-delay: 1.5s; }
@@ -645,24 +617,68 @@ st.markdown("""
     .p5 { left: 72%; animation-delay: 2.5s; }
     .p6 { left: 88%; animation-delay: 6s; background:#38BDF8; box-shadow:0 0 14px #38BDF8; }
     .p7 { left: 95%; animation-delay: 4s; }
-    @keyframes floatUp { 0% { transform: translateY(0) scale(0.8); opacity: 0; } 15% { opacity: 0.95; } 85% { opacity: 0.65; } 100% { transform: translateY(-105vh) scale(1.3); opacity: 0; } }
+    @keyframes floatUp {
+        0%   { transform: translateY(0) scale(0.8); opacity: 0; }
+        15%  { opacity: 0.95; }
+        85%  { opacity: 0.65; }
+        100% { transform: translateY(-105vh) scale(1.3); opacity: 0; }
+    }
 
-    /* SPLASH OVERLAY */
-    .splash-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: splashFadeOut 0.9s ease-in-out 2.2s forwards; pointer-events: none; }
-    .splash-logo-ring { animation: pulseGlow 1.8s infinite ease-in-out; filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65)); }
-    .splash-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 6px; color: #F8FAFC; margin-top: 18px; }
-    .splash-sub { font-size: 0.95rem; letter-spacing: 3px; color: #10B981; font-weight: 700; margin-top: 6px; }
-    .splash-bar { width: 200px; height: 4px; background: #1E3A5F; border-radius: 4px; margin-top: 24px; overflow: hidden; }
-    .splash-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #10B981, #38BDF8); transform-origin: left; animation: loadBar 2.1s linear forwards; }
-    @keyframes splashFadeOut { 0% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
-    @keyframes pulseGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-    @keyframes loadBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    /* Splash overlay */
+    .splash-overlay {
+        position: fixed; inset: 0;
+        background: radial-gradient(circle at center, #13203d 0%, #0B132B 70%, #060B18 100%);
+        z-index: 999999;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        animation: splashFadeOut 0.9s ease-in-out 2.2s forwards;
+        pointer-events: none;
+    }
+    .splash-logo-ring {
+        animation: pulseGlow 1.8s infinite ease-in-out;
+        filter: drop-shadow(0 0 22px rgba(16, 185, 129, 0.65));
+    }
+    .splash-title {
+        font-size: 2.6rem; font-weight: 900; letter-spacing: 6px;
+        color: #F8FAFC; margin-top: 18px;
+        text-shadow: 0 0 22px rgba(16, 185, 129, 0.55);
+    }
+    .splash-sub {
+        font-size: 0.95rem; letter-spacing: 3px; color: #10B981;
+        font-weight: 700; margin-top: 6px;
+    }
+    .splash-bar {
+        width: 200px; height: 4px; background: #1E3A5F;
+        border-radius: 4px; margin-top: 24px; overflow: hidden;
+    }
+    .splash-bar-fill {
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, #10B981, #38BDF8);
+        transform-origin: left;
+        animation: loadBar 2.1s linear forwards;
+    }
+    @keyframes splashFadeOut {
+        0%   { opacity: 1; visibility: visible; }
+        100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes pulseGlow {
+        0%, 100% { transform: scale(1); }
+        50%      { transform: scale(1.08); }
+    }
+    @keyframes loadBar {
+        from { transform: scaleX(0); }
+        to   { transform: scaleX(1); }
+    }
 
-    /* SIDEBAR */
-    section[data-testid="stSidebar"] { background-color: rgba(14, 24, 45, 0.95); border-right: 1px solid #1E3A5F; }
-    section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
+    /* Sidebar */
+    section[data-testid="stSidebar"] {
+        background-color: rgba(14, 24, 45, 0.95);
+        border-right: 1px solid #1E3A5F;
+    }
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 { color: #10B981; }
 
-    /* TOP BRAND BAR */
+    /* Header brand bar */
     .top-brand {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(90deg, rgba(17,28,51,0.97) 0%, rgba(22,37,68,0.97) 100%);
@@ -672,11 +688,40 @@ st.markdown("""
         backdrop-filter: blur(10px);
     }
     .brand-left { display: flex; align-items: center; gap: 16px; }
-    .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; }
-    .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
-    .brand-right { font-size: 0.88rem; color: #94A3B8; font-weight: 600; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40); padding: 6px 14px; border-radius: 20px; }
+    .brand-name {
+        font-size: 1.7rem; font-weight: 900; letter-spacing: 3px;
+        color: #F8FAFC; line-height: 1.05;
+        text-shadow: 0 0 18px rgba(16,185,129,0.45);
+    }
+    .brand-sub {
+        font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px;
+        font-weight: 800; margin-top: 4px;
+    }
+    .brand-right {
+        font-size: 0.88rem; color: #94A3B8; font-weight: 600;
+        background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40);
+        padding: 6px 14px; border-radius: 20px;
+    }
 
-    /* LIVE TICKER */
+    /* Dynamic animated SL logo in header */
+    .brand-logo-anim {
+        position: relative; width: 56px; height: 56px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .brand-logo-sweep {
+        position: absolute; inset: -4px; border-radius: 50%;
+        border: 1.5px dashed rgba(16, 185, 129, 0.55);
+        animation: spinSlow 12s linear infinite;
+    }
+    .brand-logo-sweep::before {
+        content: ""; position: absolute; top: -3px; left: 50%;
+        width: 6px; height: 6px; border-radius: 50%;
+        background: #10B981; box-shadow: 0 0 10px #10B981;
+        transform: translateX(-50%);
+        animation: pulseDot 1.8s infinite ease-in-out;
+    }
+
+    /* Ticker */
     .ticker-wrap {
         overflow: hidden; white-space: nowrap;
         background: linear-gradient(90deg, rgba(11,19,43,0.95), rgba(22,37,68,0.95), rgba(11,19,43,0.95));
@@ -689,9 +734,12 @@ st.markdown("""
         font-size: 0.86rem; color: #CBD5E1; font-weight: 600;
     }
     .ticker span { margin: 0 22px; color: #10B981; }
-    @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+    @keyframes tickerScroll {
+        0%   { transform: translateX(0); }
+        100% { transform: translateX(-100%); }
+    }
 
-    /* MODULE HERO */
+    /* Module hero */
     .module-hero {
         display: flex; align-items: center; justify-content: space-between;
         background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%);
@@ -713,80 +761,123 @@ st.markdown("""
         padding: 6px 14px; border-radius: 18px;
     }
 
-    /* HERO BOX */
-    .hero-box { background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem; backdrop-filter: blur(10px); }
+    /* Hero box */
+    .hero-box {
+        background: linear-gradient(135deg, rgba(16,28,52,0.95) 0%, rgba(11,19,43,0.97) 100%);
+        border: 1px solid #2B4268; border-left: 5px solid #10B981;
+        border-radius: 14px; padding: 1.8rem 2rem; margin-bottom: 1.6rem;
+        backdrop-filter: blur(10px);
+    }
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
 
-    /* KPI PILLS */
+    /* KPI pills */
     .kpi-pill {
         background: rgba(13,22,42,0.93);
         border: 1px solid #263B5E; border-left: 3px solid #10B981;
         border-radius: 12px; padding: 0.75rem 1rem;
         backdrop-filter: blur(8px); height: 100%; box-sizing: border-box;
-        transition: all 0.25s ease;
+        transition: all 0.25s ease; position: relative; overflow: hidden;
     }
-    .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
-    .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
+    .kpi-pill::after {
+        content: ""; position: absolute; top: 0; left: -120%;
+        width: 60%; height: 100%;
+        background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent);
+        transition: left 0.6s ease;
+    }
+    .kpi-pill:hover::after { left: 120%; }
+    .kpi-pill:hover {
+        border-color: #10B981;
+        box-shadow: 0 0 18px rgba(16,185,129,0.30);
+        transform: translateY(-2px);
+    }
+    .kpi-pill .k-label {
+        font-size: 0.68rem; text-transform: uppercase;
+        letter-spacing: 0.9px; color: #94A3B8; font-weight: 700;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .kpi-pill .k-val {
+        font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px;
+    }
 
-    /* GLASS CARDS */
+    /* Glass credit cards */
     .credit-card {
         background: rgba(20,31,58,0.94);
         border: 1px solid #334E73; border-top: 3px solid #10B981;
         border-radius: 14px; padding: 1.2rem 1.3rem; margin-bottom: 1rem;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: all 0.25s ease; backdrop-filter: blur(8px);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+        transition: all 0.25s ease; backdrop-filter: blur(8px);
     }
-    .credit-card:hover { transform: translateY(-4px); border-color: #10B981; box-shadow: 0 0 22px rgba(16,185,129,0.35); }
-    .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
-    .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem; }
+    .credit-card:hover {
+        transform: translateY(-4px); border-color: #10B981;
+        box-shadow: 0 0 22px rgba(16,185,129,0.35);
+    }
+    .credit-card .label {
+        font-size: 0.75rem; text-transform: uppercase;
+        letter-spacing: 1.2px; color: #38BDF8; font-weight: 700;
+    }
+    .credit-card .value {
+        font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.3rem;
+    }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; }
 
+    /* Capability tiles */
     .cap-tile {
         background: rgba(13,22,42,0.93);
         border: 1px solid #263B5E; border-radius: 12px;
         padding: 1.1rem; text-align: center; backdrop-filter: blur(8px);
         transition: all 0.25s ease;
     }
-    .cap-tile:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.35); transform: translateY(-3px); }
-    .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.1px; color: #94A3B8; font-weight: 600; }
-    .cap-val { font-size: 1.2rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
+    .cap-tile:hover {
+        border-color: #10B981;
+        box-shadow: 0 0 18px rgba(16,185,129,0.35);
+        transform: translateY(-3px);
+    }
+    .cap-label {
+        font-size: 0.75rem; text-transform: uppercase;
+        letter-spacing: 1.1px; color: #94A3B8; font-weight: 600;
+    }
+    .cap-val {
+        font-size: 1.15rem; font-weight: 800; color: #10B981; margin-top: 0.3rem;
+    }
+    .cap-desc {
+        font-size: 0.78rem; color: #94A3B8; margin-top: 0.35rem; line-height: 1.35;
+    }
 
+    /* Decision badges */
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-decline { background: rgba(239,68,68,0.18); color:#EF4444; border:1px solid #EF4444; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
 
-    /* SIDEBAR RADIO AS GLOWING MENU CARDS */
+    /* Sidebar menu cards */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: #1C2541; border: 1px solid #2D3E5E; padding: 10px 14px;
         border-radius: 10px; margin-bottom: 8px; color: #E2E8F0 !important;
         font-weight: 600; transition: all 0.2s ease; width: 100%; display: flex;
     }
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child { display: none !important; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { border-color: #10B981; background: #23304F; box-shadow: 0 0 12px rgba(16,185,129,0.25); }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+        border-color: #10B981; background: #23304F;
+        box-shadow: 0 0 12px rgba(16,185,129,0.25);
+    }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
         background: linear-gradient(90deg, rgba(16,185,129,0.30) 0%, rgba(16,185,129,0.06) 100%);
         border: 1px solid #10B981; color: #10B981 !important;
         box-shadow: 0 0 16px rgba(16,185,129,0.32);
     }
-
-    /* CHART WRAPPER */
-    .chart-panel {
-        background: rgba(14,24,45,0.85);
-        border: 1px solid #263B5E; border-radius: 14px;
-        padding: 0.8rem 1rem; margin-bottom: 1rem;
-        backdrop-filter: blur(6px);
-    }
 </style>
+
+<!-- Top Scroll Progress Bar -->
+<div id="scroll-progress"></div>
 """, unsafe_allow_html=True)
 
-# ENHANCED ANIMATED BACKGROUND HTML
+# Dynamic animated background
 st.markdown("""
 <div id="credit-anim-bg">
+<div class="aurora"></div>
 <div class="radar-ring"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
 <div class="scan-line"></div>
 
-<!-- Pulsing grid dots -->
 <div class="grid-dot" style="top:12%; left:14%;"></div>
 <div class="grid-dot" style="top:22%; left:78%; animation-delay:1s;"></div>
 <div class="grid-dot" style="top:68%; left:20%; animation-delay:2s;"></div>
@@ -817,7 +908,45 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# SPLASH SCREEN (QUANT MORTGAGE & SHARED VALUE ENGINE)
+# Scroll-reveal + scroll progress + parallax background shift
+st.markdown("""
+<script>
+(function() {
+    const progressBar = document.getElementById("scroll-progress");
+    const animBg = document.getElementById("credit-anim-bg");
+    if (progressBar) {
+        window.addEventListener("scroll", () => {
+            const doc = document.documentElement;
+            const scrollTop = doc.scrollTop || document.body.scrollTop;
+            const scrollHeight = doc.scrollHeight - doc.clientHeight;
+            const pct = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+            progressBar.style.width = pct + "%";
+            // subtle parallax shift of background
+            if (animBg) {
+                animBg.style.transform = `translateY(${scrollTop * -0.05}px)`;
+            }
+        });
+    }
+
+    const revealTargets = document.querySelectorAll(
+        ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .stPlotlyChart, .stDataFrame, .stForm"
+    );
+    revealTargets.forEach(el => el.classList.add("reveal"));
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("visible");
+            }
+        });
+    }, { threshold: 0.12 });
+
+    revealTargets.forEach(el => observer.observe(el));
+})();
+</script>
+""", unsafe_allow_html=True)
+
+# SPLASH SCREEN WITH SOUND
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -836,24 +965,46 @@ st.markdown("""
 </div>
 <div class="splash-bar"><div class="splash-bar-fill"></div></div>
 </div>
+
+<script>
+(function() {
+    if (window.__scorelensSoundOn === false) return;
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const freqs = [440, 554.37, 659.25, 880];
+        freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.07 + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.55);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.6);
+        });
+    } catch (e) {}
+})();
+</script>
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR (REORDERED: MOST IMPORTANT -> LEAST)
+# 5. SIDEBAR (5 MODULES ONLY)
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
+    sound_on = st.toggle("🔊 Aesthetic Sound Effects", value=True)
     menu = st.radio(
         "Navigation",
         [
             "01 · Credit Intelligence",
             "02 · Mortgage & Shared Value Scorecard",
-            "03 · IFRS 9 Term-Structure & Multistate Engine",
-            "04 · Cutoff, Profit & Stress Test",
-            "05 · WoE, IV & Quant Diagnostics",
-            "06 · PSI, EWS & Hazard Monitor",
-            "07 · Portfolio Batch Scorer",
-            "08 · Fairness, Math Model Card & API"
+            "03 · Cutoff, Profit & Stress Test",
+            "04 · Portfolio Batch Scorer",
+            "05 · Fairness, Math Model Card & API"
         ],
         label_visibility="collapsed"
     )
@@ -867,23 +1018,27 @@ with st.sidebar:
     st.metric("McFadden Pseudo-R²", f"{pseudo_r2:.3f}")
     st.caption("Synthetic SA mortgage/retail data · 300–850 scale")
 
-# Module switch animation: 1.1 s overlay, unique key per module
 module_key = menu.split("·")[0].strip().replace(" ", "_")
-render_module_transition_logo(module_key)
+render_logo_transition_and_sound(module_key, sound_on=sound_on)
 
 # ---------------------------------------------------------
 # 6. HEADER + LIVE TICKER
 # ---------------------------------------------------------
 st.markdown("""
-<div class="top-brand">
+<div class="top-brand reveal">
 <div class="brand-left">
-<svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#0D9488"/></linearGradient></defs>
-<circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
-<circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
-<text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
-<circle cx="32" cy="52" r="2.5" fill="#10B981"/>
-</svg>
+<div class="brand-logo-anim">
+  <div class="brand-logo-sweep"></div>
+  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="lensGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#0D9488"/></linearGradient></defs>
+  <circle cx="32" cy="32" r="30" fill="#111C33" stroke="url(#lensGrad)" stroke-width="3"/>
+  <circle cx="32" cy="32" r="22" stroke="#3A506B" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text x="32" y="40" text-anchor="middle" fill="#F8FAFC" font-family="Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="1">SL</text>
+  <circle cx="32" cy="52" r="2.5" fill="#10B981">
+    <animate attributeName="r" values="2;3.2;2" dur="1.8s" repeatCount="indefinite"/>
+  </circle>
+  </svg>
+</div>
 <div>
 <div class="brand-name">SCORELENS</div>
 <div class="brand-sub">QUANT MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
@@ -892,7 +1047,7 @@ st.markdown("""
 <div class="brand-right">IFRS 9 · Vitality Pricing · NCA/POPIA</div>
 </div>
 
-<div class="ticker-wrap">
+<div class="ticker-wrap reveal">
   <div class="ticker">
     <span>● ROC-AUC 0.805 [95% CI 0.76–0.84]</span>
     <span>● Gini 0.610</span>
@@ -900,7 +1055,6 @@ st.markdown("""
     <span>● Brier 0.133</span>
     <span>● McFadden R² 0.207</span>
     <span>● Hosmer-Lemeshow p 0.408</span>
-    <span>● IFRS 9 Multistate Markov + Stage ECL</span>
     <span>● SA PMT Bond Affordability</span>
     <span>● Monte Carlo VaR & Expected Shortfall</span>
   </div>
@@ -913,11 +1067,11 @@ st.markdown("""
 if menu == "01 · Credit Intelligence":
     module_hero("📊", "Credit Intelligence Overview", "South African mortgage & credit risk decisioning overview", "Overview")
     st.markdown("""
-<div class="hero-box">
+<div class="hero-box reveal">
 <div class="hero-title">South African Mortgage & Credit Intelligence</div>
 <div class="hero-text">
-ScoreLens helps home-loan underwriters and banks evaluate bond affordability, IFRS 9 term-structure risk,
-price risk dynamically, optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
+ScoreLens helps home-loan underwriters and banks evaluate bond affordability, price risk dynamically,
+optimise cutoff profitability, and explain every decision under <b>NCA affordability principles</b>.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -935,22 +1089,21 @@ price risk dynamically, optimise cutoff profitability, and explain every decisio
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
-    k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
+    k1.markdown('<div class="kpi-pill reveal"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill reveal"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill reveal"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
     st.write("")
     st.markdown("### What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
 
-    total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
 ROC-AUC: {auc:.4f} (95% Bootstrap CI: {auc_ci_low:.4f} – {auc_ci_high:.4f})
@@ -963,8 +1116,6 @@ Hosmer-Lemeshow p-value: {hl_pval:.4f}
 Portfolio PSI: {live_psi:.4f}
 Approval Rate @ 620: {live_approval:.1f}%
 Bad Debt Avoided: {bad_avoided:.1f}%
-IFRS 9 Stage 3 Exposure: {stage_counts['Stage 3 (Default / Impaired)']:,} loans
-IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
 
@@ -989,20 +1140,21 @@ IFRS 9 Total ECL Provision: R {total_ecl:,.0f}
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
+    # SIMPLIFIED, EASY-TO-UNDERSTAND CORE CAPABILITIES
     st.divider()
-    st.markdown("### Core Capabilities")
+    st.markdown("### Core Capabilities (Simple Explanation)")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-label">IFRS 9 Engine</div><div class="cap-val">Multistate Markov + ECL</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile"><div class="cap-label">Affordability</div><div class="cap-val">PMT Bond Formula</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-label">Optimisation</div><div class="cap-val">Max Profit Cutoff</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-label">Compliance</div><div class="cap-val">NCA / POPIA</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile reveal"><div class="cap-label">Smart Scoring</div><div class="cap-val">300–850 Score</div><div class="cap-desc">Turns applicant data into one easy-to-read credit score, like a school mark for creditworthiness.</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile reveal"><div class="cap-label">Affordability</div><div class="cap-val">Monthly Bond Check</div><div class="cap-desc">Checks if the applicant can actually afford the monthly home-loan payment after other debts.</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile reveal"><div class="cap-label">Fair Pricing</div><div class="cap-val">Risk-Based Interest</div><div class="cap-desc">Safer applicants get lower rates; riskier applicants get higher rates or a request for a bigger deposit.</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile reveal"><div class="cap-label">Clear Decisions</div><div class="cap-val">Approve / Review / Decline</div><div class="cap-desc">Gives a clear recommendation plus the exact reasons behind it under NCA rules.</div></div>', unsafe_allow_html=True)
 
     st.write("")
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile"><div class="cap-label">Validation</div><div class="cap-val">Bootstrap AUC CI</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile"><div class="cap-label">Fairness</div><div class="cap-val">DIR ≥ 0.80</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile"><div class="cap-label">Stress</div><div class="cap-val">1,000-draw Monte Carlo VaR</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile"><div class="cap-label">Macro</div><div class="cap-val">+1% SARB Rate → +8% PD</div></div>', unsafe_allow_html=True)
+    g1.markdown('<div class="cap-tile reveal"><div class="cap-label">Accuracy</div><div class="cap-val">0.805 AUC</div><div class="cap-desc">How well the scorecard separates good borrowers from bad borrowers.</div></div>', unsafe_allow_html=True)
+    g2.markdown('<div class="cap-tile reveal"><div class="cap-label">Trust</div><div class="cap-val">Fairness Check</div><div class="cap-desc">Confirms different age/income groups are treated consistently (DIR ≥ 0.80).</div></div>', unsafe_allow_html=True)
+    g3.markdown('<div class="cap-tile reveal"><div class="cap-label">Stress</div><div class="cap-val">1,000 Simulations</div><div class="cap-desc">Simulates the portfolio 1,000 times to estimate worst-case profit loss (VaR).</div></div>', unsafe_allow_html=True)
+    g4.markdown('<div class="cap-tile reveal"><div class="cap-label">Stability</div><div class="cap-val">PSI 0.007</div><div class="cap-desc">Very low drift — the model is still behaving the same as when it was trained.</div></div>', unsafe_allow_html=True)
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
@@ -1152,122 +1304,9 @@ Flags: {', '.join(flags) if flags else 'None'}
         st.download_button("📄 Download Shared Value Quant Report", report_text, "scorelens_quant_shared_value_report.txt", "text/plain")
 
 # =========================================================
-# 03 · IFRS 9 TERM-STRUCTURE & MULTISTATE ENGINE
+# 03 · CUTOFF, PROFIT & STRESS TEST
 # =========================================================
-elif menu == "03 · IFRS 9 Term-Structure & Multistate Engine":
-    module_hero("📈", "IFRS 9 Term-Structure & Multistate Engine", "5,000-loan Markov panel · Transition matrix · Vintage curves · Stage ECL", "IFRS 9")
-    st.caption("Simulated 5,000-loan SA mortgage panel (60 months): Performing (0) → Delinquent (1) → Default (2) / Settled (3).")
-
-    st.subheader("1. Monthly Transition Matrix (Markov Chain)")
-    states_labels = ["Performing (0)", "Delinquent (1)", "Default (2)", "Settled (3)"]
-    trans_df = pd.DataFrame(np.round(markov_trans, 4), index=states_labels, columns=states_labels)
-    st.dataframe(trans_df, use_container_width=True)
-
-    fig_tm, ax_tm = plt.subplots(figsize=(6.4, 4.2))
-    im = ax_tm.imshow(markov_trans, cmap="YlGnBu", vmin=0, vmax=1)
-    ax_tm.set_xticks(range(4)); ax_tm.set_xticklabels(states_labels, rotation=22, fontsize=8)
-    ax_tm.set_yticks(range(4)); ax_tm.set_yticklabels(states_labels, fontsize=8)
-    ax_tm.set_title("4×4 Monthly Markov Transition Matrix", pad=10)
-    for i in range(4):
-        for j in range(4):
-            ax_tm.text(j, i, f"{markov_trans[i,j]:.3f}", ha="center", va="center",
-                       color="#0B132B" if markov_trans[i,j] > 0.5 else "#F8FAFC", fontsize=9, fontweight="bold")
-    st.pyplot(fig_tm)
-
-    st.subheader("2. Cumulative Default Term-Structure by Score Band (Months 1–60)")
-    fig_ts, ax_ts = plt.subplots(figsize=(8.4, 3.8))
-    band_colors = {"<580": "#EF4444", "580-649": "#F59E0B", "650-719": "#38BDF8", "720+": "#10B981"}
-    for band in ["<580", "580-649", "650-719", "720+"]:
-        sub = term_struct_df[term_struct_df["ScoreBand"] == band]
-        if len(sub) > 0:
-            ax_ts.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3.5, linewidth=2.4,
-                       color=band_colors[band], label=f"Band {band}")
-    ax_ts.set_title("IFRS 9 Cumulative Default Term-Structure (60 Months)", pad=10)
-    ax_ts.set_xlabel("Months on Book")
-    ax_ts.set_ylabel("Cumulative Default (%)")
-    ax_ts.grid(True)
-    ax_ts.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-    st.pyplot(fig_ts)
-
-    st.subheader("3. Vintage Default Term-Structure (Cohort Curves)")
-    fig_v, ax_v = plt.subplots(figsize=(8.4, 3.8))
-    vint_colors = ["#38BDF8", "#F59E0B", "#10B981", "#EF4444"]
-    for idx_v, v in enumerate(sorted(vintage_term_df["Vintage"].unique())):
-        sub = vintage_term_df[vintage_term_df["Vintage"] == v]
-        ax_v.plot(sub["Month"], sub["CumDefault %"], marker="o", markersize=3.5, linewidth=2.4,
-                  color=vint_colors[idx_v % len(vint_colors)], label=f"Vintage {v}")
-    ax_v.set_title("Vintage Cohort Default Curves (Months on Book)", pad=10)
-    ax_v.set_xlabel("Months on Book")
-    ax_v.set_ylabel("Cumulative Default (%)")
-    ax_v.grid(True)
-    ax_v.legend(title="Vintage", facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-    st.pyplot(fig_v)
-
-    st.subheader("4. IFRS 9 Staging & Expected Credit Loss (ECL in Rand)")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Stage 1 Loans (Performing)", f"{stage_counts['Stage 1 (Performing)']:,}")
-    c2.metric("Stage 2 Loans (SICR)", f"{stage_counts['Stage 2 (SICR / Delinquent)']:,}")
-    c3.metric("Stage 3 Loans (Default)", f"{stage_counts['Stage 3 (Default / Impaired)']:,}")
-
-    e1, e2, e3 = st.columns(3)
-    e1.metric("Stage 1 ECL (12m)", f"R {ecl_stage1:,.0f}")
-    e2.metric("Stage 2 ECL (Lifetime)", f"R {ecl_stage2:,.0f}")
-    e3.metric("Stage 3 ECL (Impaired)", f"R {ecl_stage3:,.0f}")
-
-    total_ecl = ecl_stage1 + ecl_stage2 + ecl_stage3
-    st.success(f"**Total IFRS 9 ECL Provision (discounted at EIR {markov_eir:.1%}): R {total_ecl:,.0f}**")
-
-    # Stage pie chart
-    fig_st, ax_st = plt.subplots(figsize=(4.8, 3.2))
-    stage_labels = list(stage_counts.keys())
-    stage_vals = list(stage_counts.values())
-    stage_cols = ["#10B981", "#F59E0B", "#EF4444"]
-    ax_st.pie(stage_vals, labels=stage_labels, autopct="%1.1f%%", colors=stage_cols,
-              textprops={"color": "#E2E8F0"}, wedgeprops={"edgecolor": "#0E182D", "linewidth": 1.4})
-    ax_st.set_title("IFRS 9 Stage Distribution (Month 12)", pad=10)
-    st.pyplot(fig_st)
-
-    st.subheader("5. Monthly Hazard Rate Curve (Survival Analysis Proxy)")
-    fig_h, ax_h = plt.subplots(figsize=(8.4, 3.8))
-    for band in ["<580", "580-649", "650-719", "720+"]:
-        sub = hazard_markov_df[hazard_markov_df["ScoreBand"] == band]
-        if len(sub) > 0:
-            ax_h.plot(sub["Month"], sub["Monthly Hazard %"], linewidth=2.2, color=band_colors[band], label=f"Band {band}")
-    ax_h.set_title("Monthly Default Hazard Rate by Score Band", pad=10)
-    ax_h.set_xlabel("Month")
-    ax_h.set_ylabel("Monthly Hazard Rate (%)")
-    ax_h.grid(True)
-    ax_h.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-    st.pyplot(fig_h)
-
-    st.subheader("6. Download IFRS 9 Term-Structure & ECL Report")
-    ifrs_report = f"""SCORELENS IFRS 9 MULTISTATE & ECL REPORT
-========================================
-Simulated Portfolio: 5,000 SA Mortgages | Horizon: 60 months
-
-Monthly Transition Matrix (rows = from, cols = to):
-{trans_df.to_string()}
-
-IFRS 9 Staging Counts (Month 12 snapshot):
-- Stage 1 (Performing): {stage_counts['Stage 1 (Performing)']:,}
-- Stage 2 (SICR / Delinquent): {stage_counts['Stage 2 (SICR / Delinquent)']:,}
-- Stage 3 (Default / Impaired): {stage_counts['Stage 3 (Default / Impaired)']:,}
-
-Expected Credit Loss (discounted at EIR = {markov_eir:.1%}):
-- Stage 1 ECL (12-month): R {ecl_stage1:,.0f}
-- Stage 2 ECL (Lifetime): R {ecl_stage2:,.0f}
-- Stage 3 ECL (Impaired): R {ecl_stage3:,.0f}
-- Total IFRS 9 ECL Provision: R {total_ecl:,.0f}
-
-Term-Structure of Default (Sample):
-{term_struct_df[term_struct_df['Month'].isin([12, 24, 36, 48, 60])].to_string(index=False)}
-"""
-    st.download_button("📄 Download IFRS 9 ECL Report (.txt)", ifrs_report, "scorelens_ifrs9_ecl_report.txt", "text/plain")
-
-# =========================================================
-# 04 · CUTOFF, PROFIT & STRESS TEST
-# =========================================================
-elif menu == "04 · Cutoff, Profit & Stress Test":
+elif menu == "03 · Cutoff, Profit & Stress Test":
     module_hero("🎯", "Cutoff, Profit & Stress Test", "Profit-optimal score cutoff · RAROC · Monte Carlo VaR & Expected Shortfall", "Optimisation")
     st.latex(r"\max_{c} \sum_{i: S_i \ge c} \left( EAD_i \cdot r \cdot T - PD_i \cdot LGD_i \cdot EAD_i \right)")
     st.caption("Objective: choose score cutoff c maximising expected portfolio profit.")
@@ -1383,140 +1422,9 @@ elif menu == "04 · Cutoff, Profit & Stress Test":
         st.pyplot(fig_mc)
 
 # =========================================================
-# 05 · WOE, IV & QUANT DIAGNOSTICS
+# 04 · PORTFOLIO BATCH SCORER
 # =========================================================
-elif menu == "05 · WoE, IV & Quant Diagnostics":
-    module_hero("🔬", "WoE, IV & Quantitative Diagnostics", "IV matrix · WoE bins · Wald inference · VIF · ROC/PR/Calibration/Lift", "Model Validation")
-
-    st.subheader("1. Information Value (IV) Matrix")
-    iv_df = pd.DataFrame({
-        "Feature": list(iv_summary.keys()),
-        "Information Value (IV)": [round(v, 4) for v in iv_summary.values()]
-    }).sort_values("Information Value (IV)", ascending=False)
-    def iv_rating(iv):
-        if iv < 0.02: return "Unpredictive"
-        elif iv < 0.10: return "Weak"
-        elif iv < 0.30: return "Medium"
-        elif iv < 0.50: return "Strong"
-        else: return "Suspicious"
-    iv_df["Strength"] = iv_df["Information Value (IV)"].apply(iv_rating)
-    st.dataframe(iv_df, use_container_width=True, hide_index=True)
-
-    st.subheader("2. WoE Binning Detail Table")
-    st.dataframe(woe_detail_df, use_container_width=True, hide_index=True)
-
-    st.subheader("3. Logistic Regression Wald Inference & Multicollinearity (VIF)")
-    c_w1, c_w2 = st.columns([2, 1])
-    with c_w1:
-        st.dataframe(coef_table, use_container_width=True, hide_index=True)
-    with c_w2:
-        st.dataframe(vif_df, use_container_width=True, hide_index=True)
-        st.caption("VIF > 5 indicates multicollinearity concern.")
-
-    st.subheader("4. Discrimination, Fit & Calibration Diagnostics")
-    d1, d2, d3, d4, d5, d6 = st.columns(6)
-    d1.metric("Brier Score", f"{brier:.4f}")
-    d2.metric("Log-Loss", f"{logloss:.4f}")
-    d3.metric("McFadden R²", f"{pseudo_r2:.3f}")
-    d4.metric("Hosmer-Lemeshow p", f"{hl_pval:.3f}")
-    d5.metric("Precision", f"{precision:.3f}")
-    d6.metric("Recall / F1", f"{recall:.2f} / {f1:.2f}")
-
-    st.markdown("#### Confusion Matrix @ 0.5 Threshold")
-    cm_df = pd.DataFrame(cm, index=["Actual Good (0)", "Actual Bad (1)"], columns=["Pred Good (0)", "Pred Bad (1)"])
-    st.dataframe(cm_df)
-
-    st.subheader("5. ROC Curve, PR Curve, Calibration Curve & Lift Chart")
-    c_roc, c_pr = st.columns(2)
-    with c_roc:
-        fpr, tpr, _ = roc_curve(y_test, test_probs)
-        fig_roc, ax_roc = plt.subplots(figsize=(5.4, 3.5))
-        ax_roc.plot(fpr, tpr, color="#10B981", linewidth=2.5, label=f"AUC = {auc:.3f}")
-        ax_roc.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8")
-        ax_roc.set_title("ROC Curve (Receiver Operating Characteristic)", pad=10)
-        ax_roc.set_xlabel("False Positive Rate")
-        ax_roc.set_ylabel("True Positive Rate")
-        ax_roc.grid(True)
-        ax_roc.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-        st.pyplot(fig_roc)
-
-    with c_pr:
-        prec_c, rec_c, _ = precision_recall_curve(y_test, test_probs)
-        fig_pr, ax_pr = plt.subplots(figsize=(5.4, 3.5))
-        ax_pr.plot(rec_c, prec_c, color="#38BDF8", linewidth=2.5)
-        ax_pr.set_title("Precision-Recall Curve", pad=10)
-        ax_pr.set_xlabel("Recall")
-        ax_pr.set_ylabel("Precision")
-        ax_pr.grid(True)
-        st.pyplot(fig_pr)
-
-    c_cal, c_lift = st.columns(2)
-    with c_cal:
-        fig_cal, ax_cal = plt.subplots(figsize=(5.4, 3.5))
-        ax_cal.plot([0, 1], [0, 1], linestyle="--", color="#94A3B8", label="Perfect Calibration")
-        ax_cal.plot(cal_summary["Predicted_PD"], cal_summary["Actual_Default"], marker="o", color="#10B981", linewidth=2.2, label="Model")
-        ax_cal.set_title("Calibration Curve (Predicted vs Actual PD)", pad=10)
-        ax_cal.set_xlabel("Predicted PD")
-        ax_cal.set_ylabel("Actual Default Rate")
-        ax_cal.grid(True)
-        ax_cal.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-        st.pyplot(fig_cal)
-
-    with c_lift:
-        st.markdown("**Decile Lift / Gain Table**")
-        st.dataframe(lift_df.reset_index(), use_container_width=True, hide_index=True)
-
-# =========================================================
-# 06 · PSI, EWS & HAZARD MONITOR
-# =========================================================
-elif menu == "06 · PSI, EWS & Hazard Monitor":
-    module_hero("📡", "PSI, EWS & Hazard Monitor", "Population stability · Feature drift · Vintage MOB · Early warning log", "Monitoring")
-
-    bins = np.linspace(300, 850, 11)
-    train_pct, _ = np.histogram(train_scores, bins=bins)
-    test_pct, _ = np.histogram(test_scores, bins=bins)
-    train_pct = np.maximum(train_pct / train_pct.sum(), 0.0001)
-    test_pct = np.maximum(test_pct / test_pct.sum(), 0.0001)
-    psi = np.sum((test_pct - train_pct) * np.log(test_pct / train_pct))
-    status = "🟢 STABLE" if psi < 0.1 else ("🟠 MONITOR" if psi < 0.25 else "🔴 ALERT")
-    st.metric("Overall Score PSI", f"{psi:.4f}")
-    st.subheader(status)
-
-    st.subheader("PSI by Feature (Drift Origin)")
-    st.dataframe(psi_feature_df.sort_values("Feature PSI", ascending=False), use_container_width=True, hide_index=True)
-
-    st.subheader("Vintage Cumulative Default by Months-on-Book (MOB 1–12)")
-    fig_v, ax_v = plt.subplots(figsize=(8.4, 3.5))
-    for band_name in ["<580", "580-649", "650-719", "720+"]:
-        sub_v = vintage_df[vintage_df["ScoreBand"] == band_name]
-        if len(sub_v) > 0:
-            ax_v.plot(sub_v["MOB"], sub_v["CumDefault (%)"], marker="o", markersize=4, linewidth=2.2, label=band_name)
-    ax_v.set_title("Vintage Cumulative Default by Months-on-Book (MOB 1–12)", pad=10)
-    ax_v.set_xlabel("Months on Book (MOB)")
-    ax_v.set_ylabel("Cumulative Default (%)")
-    ax_v.grid(True)
-    ax_v.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
-    st.pyplot(fig_v)
-
-    st.subheader("Annualised Hazard Proxy & EWS Action Log")
-    st.dataframe(hazard_df, use_container_width=True, hide_index=True)
-
-    ews_rows = []
-    for idx in range(min(15, len(test_scores))):
-        sp, st_ews = early_warning_sim(test_probs[idx], X_test.iloc[idx]["utilization"], X_test.iloc[idx]["dti"])
-        ews_rows.append({
-            "Applicant #": idx + 1,
-            "Score": int(test_scores[idx]),
-            "Current PD": round(float(test_probs[idx]) * 100, 1),
-            "6-Month Stressed PD (%)": round(sp * 100, 1),
-            "EWS Status": st_ews
-        })
-    st.dataframe(pd.DataFrame(ews_rows), use_container_width=True, hide_index=True)
-
-# =========================================================
-# 07 · PORTFOLIO BATCH SCORER
-# =========================================================
-elif menu == "07 · Portfolio Batch Scorer":
+elif menu == "04 · Portfolio Batch Scorer":
     module_hero("📂", "Portfolio Batch Scorer", "CSV upload · Decision funnel · Expected & Unexpected Loss · Top risky exposures", "Batch")
     sample_df = pd.DataFrame([{
         "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
@@ -1587,17 +1495,17 @@ elif menu == "07 · Portfolio Batch Scorer":
             st.error("CSV missing required columns.")
 
 # =========================================================
-# 08 · FAIRNESS, MATH MODEL CARD & API
+# 05 · FAIRNESS, MATH MODEL CARD & API
 # =========================================================
-elif menu == "08 · Fairness, Math Model Card & API":
+elif menu == "05 · Fairness, Math Model Card & API":
     module_hero("⚖️", "Fairness, Math Model Card & API", "Fairness DIR · MRM checklist · LaTeX model card · Live API sandbox", "Governance")
 
     st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
     w1, w2 = st.columns(2)
     with w1:
-        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
     with w2:
-        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
 
     cutoff_ref = 620
     df_fair = X_test.copy()
