@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     roc_auc_score, log_loss, brier_score_loss,
-    precision_score, recall_score, f1_score
+    precision_score, recall_score, f1_score, confusion_matrix
 )
 import matplotlib.pyplot as plt
 from scipy import stats
@@ -622,7 +622,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR — ONLY 5 ESSENTIAL MODULES
+# 5. SIDEBAR (5 ESSENTIAL MODULES ONLY)
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -698,9 +698,8 @@ if menu == "01 · Credit Intelligence":
 <div class="hero-box reveal">
 <div class="hero-title">What does ScoreLens actually do?</div>
 <div class="hero-text">
-ScoreLens helps a bank decide whether to approve a home loan. It looks at the applicant's income, debts,
-credit use, and payment history, then gives a simple credit score (300–850), explains the reasons in plain English,
-and estimates the bank's expected profit or loss in Rand.
+ScoreLens helps a bank decide whether to approve a home loan.  
+It looks at the applicant's income, debts, credit use, and payment history, then gives a simple credit score (300–850), explains the reasons in plain English, and estimates the bank's expected profit or loss in Rand.
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -708,11 +707,11 @@ and estimates the bank's expected profit or loss in Rand.
     st.markdown("### How it works — in 3 simple steps")
     s1, s2, s3 = st.columns(3)
     with s1:
-        st.markdown('<div class="credit-card reveal"><div class="label">Step 1 — Read the profile</div><div class="value">Income, debts, credit use</div><p>Looks at monthly income, existing debt (DTI), credit utilisation, employment years, and past delinquencies.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 1 — Read the profile</div><div class="value">Income, debts, credit use</div><p>The app looks at monthly income, existing debt (DTI), credit utilisation, employment years, and past delinquencies.</p></div>', unsafe_allow_html=True)
     with s2:
-        st.markdown('<div class="credit-card reveal"><div class="label">Step 2 — Score the risk</div><div class="value">300–850 score + default chance</div><p>A bank-standard statistical scorecard converts the profile into a credit score and a probability of default (PD).</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 2 — Score the risk</div><div class="value">300–850 score + chance of default</div><p>A bank-standard statistical scorecard converts the profile into a credit score and a probability of default (PD).</p></div>', unsafe_allow_html=True)
     with s3:
-        st.markdown('<div class="credit-card reveal"><div class="label">Step 3 — Recommend action</div><div class="value">Approve · Review · Decline</div><p>Applies NCA affordability rules, suggests a fair interest rate, recommends a deposit if needed, and explains why.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card reveal"><div class="label">Step 3 — Recommend action</div><div class="value">Approve · Review · Decline</div><p>The app applies NCA affordability rules, suggests a fair interest rate, recommends a deposit if needed, and explains why.</p></div>', unsafe_allow_html=True)
 
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
