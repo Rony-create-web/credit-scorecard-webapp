@@ -278,7 +278,7 @@ def draw_score_gauge(score):
 
 def module_hero(icon, title, subtitle, badge=""):
     st.markdown(f"""
-<div class="module-hero">
+<div class="module-hero slide-card">
     <div style="display:flex; align-items:center; gap:14px;">
         <div class="module-icon">{icon}</div>
         <div>
@@ -287,6 +287,16 @@ def module_hero(icon, title, subtitle, badge=""):
         </div>
     </div>
     <div class="module-badge">{badge}</div>
+</div>
+""", unsafe_allow_html=True)
+
+
+def slide_header(num, title, subtitle=""):
+    st.markdown(f"""
+<div class="slide-header">
+  <div class="slide-num">SLIDE {num}</div>
+  <div class="slide-title">{title}</div>
+  {f'<div class="slide-sub">{subtitle}</div>' if subtitle else ''}
 </div>
 """, unsafe_allow_html=True)
 
@@ -364,7 +374,7 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
 
 
 # ---------------------------------------------------------
-# 4. CSS + DYNAMIC BACKGROUND + SPLASH
+# 4. CSS + SLIDE-SHOW + ANIMATED BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -380,9 +390,10 @@ st.markdown("""
         transition: width 0.08s linear;
     }
 
-    .reveal { opacity: 1; transform: translateY(0); transition: opacity 0.55s ease, transform 0.55s ease; }
-    .reveal.pre-reveal { opacity: 0; transform: translateY(22px); }
-    .reveal.visible { opacity: 1; transform: translateY(0); }
+    /* Slide-show scroll reveal */
+    .slide-card { opacity: 1; transform: translateY(0); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .slide-card.pre-reveal { opacity: 0; transform: translateY(32px) scale(0.985); }
+    .slide-card.visible { opacity: 1; transform: translateY(0) scale(1); }
 
     .stApp { background: transparent !important; color: #E2E8F0; }
     [data-testid="stAppViewContainer"] { background: transparent !important; }
@@ -397,34 +408,16 @@ st.markdown("""
             radial-gradient(circle at 50% 45%, rgba(16,185,129,0.09) 0%, transparent 50%),
             linear-gradient(160deg, #0F2548 0%, #0B132B 50%, #050A16 100%);
     }
-    .aurora {
-        position: absolute; inset: -30%;
-        background:
-            radial-gradient(circle at 30% 30%, rgba(16,185,129,0.18), transparent 45%),
-            radial-gradient(circle at 70% 65%, rgba(56,189,248,0.16), transparent 45%);
-        filter: blur(60px);
-        animation: auroraMove 18s ease-in-out infinite alternate;
-    }
+    .aurora { position: absolute; inset: -30%; background: radial-gradient(circle at 30% 30%, rgba(16,185,129,0.18), transparent 45%), radial-gradient(circle at 70% 65%, rgba(56,189,248,0.16), transparent 45%); filter: blur(60px); animation: auroraMove 18s ease-in-out infinite alternate; }
     @keyframes auroraMove { 0% { transform: translate3d(-2%,-1%,0) scale(1.0); } 100% { transform: translate3d(2%,2%,0) scale(1.12); } }
-
     .main, section.main, [data-testid="stAppViewContainer"] > .main { position: relative; z-index: 2; }
 
-    .radar-ring {
-        position: absolute; top: 50%; left: 50%;
-        width: 620px; height: 620px; margin: -310px 0 0 -310px;
-        border-radius: 50%; border: 2px dashed rgba(16,185,129,0.34);
-        animation: spinSlow 28s linear infinite;
-    }
+    .radar-ring { position: absolute; top: 50%; left: 50%; width: 620px; height: 620px; margin: -310px 0 0 -310px; border-radius: 50%; border: 2px dashed rgba(16,185,129,0.34); animation: spinSlow 28s linear infinite; }
     .radar-ring.r2 { width: 960px; height: 960px; margin: -480px 0 0 -480px; border: 1.5px solid rgba(56,189,248,0.26); animation-direction: reverse; animation-duration: 46s; }
     .radar-ring.r3 { width: 1320px; height: 1320px; margin: -660px 0 0 -660px; border: 1.5px dashed rgba(16,185,129,0.20); animation-duration: 70s; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    .scan-line {
-        position: absolute; left: 0; right: 0; height: 2px;
-        background: linear-gradient(90deg, transparent, rgba(16,185,129,0.75), rgba(56,189,248,0.85), rgba(16,185,129,0.75), transparent);
-        box-shadow: 0 0 18px rgba(16,185,129,0.65);
-        animation: scanMove 7s linear infinite; opacity: 0.55;
-    }
+    .scan-line { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(16,185,129,0.75), rgba(56,189,248,0.85), rgba(16,185,129,0.75), transparent); box-shadow: 0 0 18px rgba(16,185,129,0.65); animation: scanMove 7s linear infinite; opacity: 0.55; }
     @keyframes scanMove { 0% { top: 0%; opacity: 0; } 10% { opacity: 0.7; } 90% { opacity: 0.7; } 100% { top: 100%; opacity: 0; } }
 
     .grid-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #10B981; opacity: 0.5; box-shadow: 0 0 8px #10B981; animation: pulseDot 3s infinite ease-in-out; }
@@ -460,14 +453,7 @@ st.markdown("""
     section[data-testid="stSidebar"] { background-color: rgba(14,24,45,0.97); border-right: 1px solid #1E3A5F; }
     section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2, section[data-testid="stSidebar"] h3 { color: #10B981; }
 
-    .top-brand {
-        display: flex; align-items: center; justify-content: space-between;
-        background: linear-gradient(90deg, rgba(17,28,51,0.98) 0%, rgba(22,37,68,0.98) 100%);
-        border: 1px solid #1E3A5F; border-bottom: 3px solid #10B981;
-        padding: 1rem 1.6rem; border-radius: 16px; margin-bottom: 1rem;
-        box-shadow: 0 10px 34px rgba(0,0,0,0.45), 0 0 24px rgba(16,185,129,0.18);
-        backdrop-filter: blur(10px);
-    }
+    .top-brand { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(90deg, rgba(17,28,51,0.98) 0%, rgba(22,37,68,0.98) 100%); border: 1px solid #1E3A5F; border-bottom: 3px solid #10B981; padding: 1rem 1.6rem; border-radius: 16px; margin-bottom: 1rem; box-shadow: 0 10px 34px rgba(0,0,0,0.45), 0 0 24px rgba(16,185,129,0.18); backdrop-filter: blur(10px); }
     .brand-left { display: flex; align-items: center; gap: 16px; }
     .brand-name { font-size: 1.7rem; font-weight: 900; letter-spacing: 3px; color: #F8FAFC; line-height: 1.05; text-shadow: 0 0 18px rgba(16,185,129,0.45); }
     .brand-sub { font-size: 0.75rem; color: #10B981; letter-spacing: 1.8px; font-weight: 800; margin-top: 4px; }
@@ -481,6 +467,20 @@ st.markdown("""
     .ticker { display: inline-block; padding-left: 100%; animation: tickerScroll 22s linear infinite; font-size: 0.86rem; color: #CBD5E1; font-weight: 600; }
     .ticker span { margin: 0 22px; color: #10B981; }
     @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+    /* SLIDE SHOW STYLES */
+    .slide-header {
+        display: flex; align-items: center; gap: 14px;
+        margin: 0.2rem 0 1rem 0; padding-bottom: 0.55rem;
+        border-bottom: 1px solid rgba(56,189,248,0.28);
+    }
+    .slide-num {
+        font-size: 0.72rem; font-weight: 800; letter-spacing: 1.4px;
+        color: #0B132B; background: linear-gradient(90deg, #10B981, #38BDF8);
+        padding: 4px 10px; border-radius: 20px;
+    }
+    .slide-title { font-size: 1.55rem; font-weight: 900; color: #F8FAFC; line-height: 1.15; }
+    .slide-sub { font-size: 0.88rem; color: #94A3B8; margin-left: auto; }
 
     .module-hero {
         display: flex; align-items: center; justify-content: space-between;
@@ -525,6 +525,27 @@ st.markdown("""
     .credit-card .label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: #38BDF8; font-weight: 700; }
     .credit-card .value { font-size: 1.15rem; font-weight: 800; color: #F8FAFC; margin-top: 0.35rem; }
     .credit-card p { color: #94A3B8; margin-top: 0.5rem; font-size: 0.92rem; line-height: 1.55; }
+
+    /* Dynamic slide-show capability strip */
+    .cap-strip {
+        display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px 2px;
+        scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+    }
+    .cap-slide {
+        min-width: 220px; max-width: 240px; flex: 0 0 auto;
+        background: linear-gradient(160deg, rgba(16,29,56,0.98), rgba(10,18,38,0.98));
+        border: 1px solid #263B5E; border-top: 3px solid #10B981;
+        border-radius: 14px; padding: 1.1rem; scroll-snap-align: start;
+        transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .cap-slide:hover {
+        transform: translateY(-6px) scale(1.02);
+        border-color: #38BDF8;
+        box-shadow: 0 10px 28px rgba(16,185,129,0.32);
+    }
+    .cap-slide .cap-icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    .cap-slide .cap-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 1px; color: #94A3B8; font-weight: 700; }
+    .cap-slide .cap-val { font-size: 1.05rem; font-weight: 800; color: #10B981; margin-top: 0.25rem; }
 
     .cap-tile {
         background: rgba(13,22,42,0.96);
@@ -584,6 +605,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# Scroll reveal + animated number counters + progress bar
 st.markdown("""
 <script>
 (function() {
@@ -597,9 +619,11 @@ st.markdown("""
             progressBar.style.width = pct + "%";
         });
     }
+
+    // Smooth slide-in on scroll
     if ("IntersectionObserver" in window) {
-        const targets = document.querySelectorAll(".credit-card, .cap-tile, .kpi-pill");
-        targets.forEach(el => el.classList.add("pre-reveal", "reveal"));
+        const targets = document.querySelectorAll(".slide-card, .credit-card, .cap-tile, .cap-slide, .kpi-pill");
+        targets.forEach(el => el.classList.add("pre-reveal", "slide-card"));
         const obs = new IntersectionObserver((entries) => {
             entries.forEach(e => {
                 if (e.isIntersecting) {
@@ -609,6 +633,48 @@ st.markdown("""
             });
         }, { threshold: 0.08 });
         targets.forEach(el => obs.observe(el));
+    }
+
+    // Animate metric values counting up when visible
+    function animateValue(el, target, duration=900) {
+        const raw = target;
+        const isPct = raw.includes("%");
+        const isRand = raw.includes("R") || raw.includes("$");
+        const numMatch = raw.replace(/[^0-9.\-]/g, "");
+        const numVal = parseFloat(numMatch);
+        if (isNaN(numVal)) return;
+
+        const suffix = isPct ? "%" : "";
+        const prefix = isRand ? "R " : "";
+        const decimals = (numMatch.split(".")[1] || "").length;
+        let start = null;
+        function step(ts) {
+            if (!start) start = ts;
+            const progress = Math.min((ts - start) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const curr = numVal * eased;
+            el.textContent = prefix + curr.toLocaleString(undefined, {
+                minimumFractionDigits: decimals, maximumFractionDigits: decimals
+            }) + suffix;
+            if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    }
+
+    if ("IntersectionObserver" in window) {
+        const metricVals = document.querySelectorAll('[data-testid="stMetricValue"]');
+        metricVals.forEach(el => {
+            const original = el.textContent;
+            const obsM = new IntersectionObserver((entries) => {
+                entries.forEach(e => {
+                    if (e.isIntersecting) {
+                        animateValue(el, original);
+                        obsM.unobserve(el);
+                    }
+                });
+            }, { threshold: 0.4 });
+            obsM.observe(el);
+        });
     }
 })();
 </script>
@@ -666,7 +732,7 @@ with st.sidebar:
             "02 · Mortgage & Shared Value Scorecard",
             "03 · Cutoff, Profit & Stress Test",
             "04 · Portfolio Batch Scorer",
-            "05 · Fairness, Math Model Card & API"
+            "05 · Fairness, Model Card & API"
         ],
         label_visibility="collapsed"
     )
@@ -722,12 +788,15 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 7. PAGES
+# 7. PAGES — SLIDE-SHOW STYLE
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
-    module_hero("📊", "Credit Intelligence Overview", "Simple guide to ScoreLens and the dashboard", "Overview")
+    module_hero("📊", "Credit Intelligence Overview", "Slide-show guide to ScoreLens", "Overview")
+
+    # SLIDE 01 — Intro box FIRST
+    slide_header("01", "South African Mortgage and Risk Intelligence")
     st.markdown("""
-<div class="hero-box">
+<div class="hero-box slide-card">
 <div class="hero-title">South African Mortgage and Risk Intelligence</div>
 <div class="hero-text">
 ScoreLens evaluates a home-loan applicant and gives a credit score (300–850), an estimated default probability,
@@ -736,14 +805,15 @@ a recommended interest rate, and a clear approve / review / decline decision usi
 </div>
 """, unsafe_allow_html=True)
 
-    st.markdown("### How it works")
+    # SLIDE 02 — How it works
+    slide_header("02", "How it works")
     s1, s2, s3 = st.columns(3)
     with s1:
-        st.markdown('<div class="credit-card"><div class="label">Step 1 — Profile</div><div class="value">Income, debt & credit use</div><p>Captures income, existing debt ratio, credit utilisation, employment and delinquencies.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Step 1 — Profile</div><div class="value">Income, debt & credit use</div><p>Captures income, existing debt ratio, credit utilisation, employment and delinquencies.</p></div>', unsafe_allow_html=True)
     with s2:
-        st.markdown('<div class="credit-card"><div class="label">Step 2 — Risk score</div><div class="value">300–850 score & default chance</div><p>Converts the profile into a credit score and a probability of default.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Step 2 — Risk score</div><div class="value">300–850 score & default chance</div><p>Converts the profile into a credit score and a probability of default.</p></div>', unsafe_allow_html=True)
     with s3:
-        st.markdown('<div class="credit-card"><div class="label">Step 3 — Decision</div><div class="value">Approve · Review · Decline</div><p>Applies NCA checks, recommends a rate and deposit, and explains the main reasons.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Step 3 — Decision</div><div class="value">Approve · Review · Decline</div><p>Applies NCA checks, recommends a rate and deposit, and explains the main reasons.</p></div>', unsafe_allow_html=True)
 
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
@@ -757,23 +827,23 @@ a recommended interest rate, and a clear approve / review / decline decision usi
     qp = np.maximum(qp / qp.sum(), 0.0001)
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
-    st.write("")
-    st.markdown("### Dashboard summary")
+    # SLIDE 03 — Dashboard summary
+    slide_header("03", "Dashboard summary")
     k1, k2, k3, k4 = st.columns(4)
-    k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
-    k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
+    k1.markdown('<div class="kpi-pill slide-card"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill slide-card"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill slide-card"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill slide-card"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
-    st.write("")
-    st.markdown("### What your bond scorecard isn’t telling you")
+    # SLIDE 04 — What your bond scorecard isn't telling you
+    slide_header("04", "What your bond scorecard isn’t telling you")
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown('<div class="credit-card"><div class="label">Pricing</div><div class="value">Is the interest rate fair for this risk?</div><p>Safe borrowers get a smaller margin over Prime. Riskier borrowers pay a larger margin.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Pricing</div><div class="value">Is the interest rate fair for this risk?</div><p>Safe borrowers get a smaller margin over Prime. Riskier borrowers pay a larger margin.</p></div>', unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="credit-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a bigger deposit?</div><p>If the loan is more than 90% of the property value, a larger deposit is recommended before approval.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a bigger deposit?</div><p>If the loan is more than 90% of the property value, a larger deposit is recommended before approval.</p></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="credit-card"><div class="label">Profitability</div><div class="value">Which cutoff makes the most profit?</div><p>The app balances expected interest income against expected bad debt losses in Rand.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Profitability</div><div class="value">Which cutoff makes the most profit?</div><p>The app balances expected interest income against expected bad debt losses in Rand.</p></div>', unsafe_allow_html=True)
 
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
@@ -790,8 +860,8 @@ Bad Debt Avoided: {bad_avoided:.1f}%
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
 
-    st.divider()
-    st.markdown("### Internal Score-to-Rating Scale (AAA to D)")
+    # SLIDE 05 — Rating Scale
+    slide_header("05", "Internal Score-to-Rating Scale (AAA to D)")
     rating_df = pd.DataFrame([
         {"Rating": "AAA / AA", "Score Band": "740 – 850", "Risk Tier": "Very Low", "Indicative PD": "0.0% – 1.5%"},
         {"Rating": "A / BBB", "Score Band": "660 – 739", "Risk Tier": "Low – Medium", "Indicative PD": "1.5% – 6.0%"},
@@ -801,8 +871,8 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     ])
     st.dataframe(rating_df, use_container_width=True, hide_index=True)
 
-    st.divider()
-    st.markdown("### Macro Stress Test — SA Interest Rate Shock")
+    # SLIDE 06 — Macro Stress Test
+    slide_header("06", "Macro Stress Test — SA Interest Rate Shock")
     rate_shock_bps = st.slider("SA Repo / Prime Rate Shock (bps)", 0, 400, 100, 25)
     pd_uplift_pct = (rate_shock_bps / 100.0) * 8.0
     stressed_portfolio_pd = test_probs.mean() * (1 + pd_uplift_pct / 100.0)
@@ -811,26 +881,60 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
-    st.divider()
-    st.markdown("### Core Capabilities")
-    f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-icon">💰</div><div class="cap-label">Pricing</div><div class="cap-val">Prime + Risk Margin</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile"><div class="cap-icon">🏦</div><div class="cap-label">Affordability</div><div class="cap-val">Real Bond Instalment</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-icon">🎯</div><div class="cap-label">Profit Goal</div><div class="cap-val">Best Approval Cutoff</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-icon">⚖️</div><div class="cap-label">Fairness</div><div class="cap-val">NCA / POPIA Ready</div></div>', unsafe_allow_html=True)
-
-    st.write("")
-    g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile"><div class="cap-icon">🔍</div><div class="cap-label">Explainable</div><div class="cap-val">Why the score moved</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile"><div class="cap-icon">🤝</div><div class="cap-label">Fair Treatment</div><div class="cap-val">Equal treatment check</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile"><div class="cap-icon">🌪️</div><div class="cap-label">Stress Tested</div><div class="cap-val">1,000 Monte Carlo runs</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile"><div class="cap-icon">📈</div><div class="cap-label">Macro Aware</div><div class="cap-val">+1% rate → +8% PD</div></div>', unsafe_allow_html=True)
+    # SLIDE 07 — Core Capabilities as horizontal dynamic slide strip
+    slide_header("07", "Core Capabilities", "Swipe / scroll across the capability slides")
+    st.markdown("""
+<div class="cap-strip slide-card">
+  <div class="cap-slide">
+    <div class="cap-icon">💰</div>
+    <div class="cap-label">Pricing</div>
+    <div class="cap-val">Prime + Risk Margin</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">🏦</div>
+    <div class="cap-label">Affordability</div>
+    <div class="cap-val">Real Bond Instalment</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">🎯</div>
+    <div class="cap-label">Profit Goal</div>
+    <div class="cap-val">Best Approval Cutoff</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">⚖️</div>
+    <div class="cap-label">Fairness</div>
+    <div class="cap-val">NCA / POPIA Ready</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">🔍</div>
+    <div class="cap-label">Explainable</div>
+    <div class="cap-val">Why the score moved</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">🤝</div>
+    <div class="cap-label">Fair Treatment</div>
+    <div class="cap-val">Equal treatment check</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">🌪️</div>
+    <div class="cap-label">Stress Tested</div>
+    <div class="cap-val">1,000 Monte Carlo runs</div>
+  </div>
+  <div class="cap-slide">
+    <div class="cap-icon">📈</div>
+    <div class="cap-label">Macro Aware</div>
+    <div class="cap-val">+1% rate → +8% PD</div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
 # =========================================================
 elif menu == "02 · Mortgage & Shared Value Scorecard":
     module_hero("🏠", "Mortgage & Shared Value Scorecard", "PMT bond affordability, Vitality pricing, RAROC, EWS & factor breakdown", "Underwriting")
+
+    slide_header("01", "Applicant Input — mortgage profile")
     with st.form("credit_form"):
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -878,7 +982,7 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
         capital_held = loan_amount * 0.08
         raroc = (net_expected_profit / max(capital_held, 1)) * 100
 
-        st.divider()
+        slide_header("02", "Score, rating & decision")
         r1, r2, r3, r4 = st.columns(4)
         r1.metric("Credit Score", f"{score} / 850")
         r2.metric("Internal Rating", f"{rating_letter} ({rating_pd})")
@@ -886,6 +990,7 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
         badge_class = "badge-approve" if decision == "APPROVE" else ("badge-review" if decision == "MANUAL REVIEW" else "badge-decline")
         r4.markdown(f"**Decision**<br><span class='{badge_class}'>{decision}</span>", unsafe_allow_html=True)
 
+        slide_header("03", "Dial, pricing & RAROC")
         g1, g2 = st.columns([1, 1.5])
         with g1:
             st.markdown("#### Credit Score Dial")
@@ -907,14 +1012,12 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             else:
                 st.success("Affordability & LTV checks passed.")
 
-        st.divider()
-        st.subheader("Early Warning System (6-Month Behavioural Drift)")
+        slide_header("04", "Early Warning System & Shared Value Nudge")
         stressed_prob, ews_status = early_warning_sim(prob, utilization, dti)
         e1, e2 = st.columns(2)
         e1.metric("6-Month Stressed PD", f"{stressed_prob:.1%}", delta=f"+{stressed_prob - prob:.1%}")
         e2.subheader(ews_status)
 
-        st.subheader("Shared Value Behavioural Nudge (Customer Message)")
         if decision != "APPROVE":
             nudge = (
                 f"Improving your credit profile could unlock a lower rate. "
@@ -928,10 +1031,9 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             )
         st.info(nudge)
 
-        st.divider()
+        slide_header("05", "Explainable factor breakdown & population position")
         col_a, col_b = st.columns([1.3, 1])
         with col_a:
-            st.subheader("Explainable Factor Breakdown")
             coefs = lr.coef_[0]
             x_val = input_woe.iloc[0].values
             x_mean = background_woe.mean().values
@@ -951,7 +1053,6 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             st.pyplot(fig)
             st.caption("Green bars pull risk down (good). Red bars push risk up (bad).")
         with col_b:
-            st.subheader("Population Score Distribution")
             fig2, ax2 = plt.subplots(figsize=(6.2, 4.0))
             n_bins, bins_edges, patches = ax2.hist(train_scores, bins=25, color="#3B82F6", alpha=0.75, edgecolor="#93C5FD", linewidth=0.5)
             ax2.axvline(score, color="#EF4444", linestyle="--", linewidth=2.2, label=f"Applicant: {score}")
@@ -979,9 +1080,12 @@ Flags: {', '.join(flags) if flags else 'None'}
 # =========================================================
 elif menu == "03 · Cutoff, Profit & Stress Test":
     module_hero("🎯", "Cutoff, Profit & Stress Test", "Pick an approval score cutoff and see profit, risk, and stress results", "Optimisation")
+
+    slide_header("01", "Profit-optimal cutoff objective")
     st.latex(r"\max_{c} \sum_{i: S_i \ge c} \left( EAD_i \cdot r \cdot T - PD_i \cdot LGD_i \cdot EAD_i \right)")
     st.caption("Pick the score cutoff c that gives the highest expected profit after expected credit losses.")
 
+    slide_header("02", "Choose cutoff & see portfolio impact")
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
 
     approx_annual_rate = 0.12
@@ -1022,6 +1126,7 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
     c3.metric("Net Portfolio Profit (R)", f"R {net_portfolio_profit:,.0f}")
     c4.metric("Profit-Optimal Cutoff", f"{opt_cutoff} (R {opt_profit:,.0f})")
 
+    slide_header("03", "Profit & RAROC curves")
     c_p1, c_p2 = st.columns(2)
     with c_p1:
         fig_p, ax_p = plt.subplots(figsize=(6.2, 3.4))
@@ -1045,7 +1150,7 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
         ax_r.grid(True)
         st.pyplot(fig_r)
 
-    st.subheader("Efficient Frontier: Approval Rate vs Default Rate")
+    slide_header("04", "Efficient Frontier")
     fig_ef, ax_ef = plt.subplots(figsize=(7.2, 3.4))
     ax_ef.plot(approval_rates, def_rates, marker="o", markersize=5, color="#F59E0B", linewidth=2.2)
     ax_ef.set_title("Higher approval usually increases default risk", pad=10)
@@ -1054,7 +1159,7 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
     ax_ef.grid(True)
     st.pyplot(fig_ef)
 
-    st.subheader("Macro Stress Scenarios")
+    slide_header("05", "Macro stress scenarios")
     scen_cols = st.columns(3)
     for i, (label, shock_pct) in enumerate([("Mild Recession (+15% PD)", 15), ("Severe Recession (+35% PD)", 35), ("Extreme Stress (+60% PD)", 60)]):
         stressed_p = np.clip(test_probs * (1 + shock_pct / 100.0), 0, 0.99)
@@ -1064,7 +1169,7 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
     breakeven_pd = approx_annual_rate * avg_term_years / (avg_term_years * (1 + 0.65))
     st.info(f"**Break-even default rate:** at 12% annual rate & 65% LGD, the bank breaks even at about **{breakeven_pd:.1%}** default rate.")
 
-    st.subheader("Monte Carlo Portfolio Profit Simulation (1,000 draws)")
+    slide_header("06", "Monte Carlo Portfolio Profit Simulation (1,000 draws)")
     rng = np.random.default_rng(42)
     n_sim = 1000
     approved_pds = test_probs[approved_mask]
@@ -1097,6 +1202,8 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
 # =========================================================
 elif menu == "04 · Portfolio Batch Scorer":
     module_hero("📂", "Portfolio Batch Scorer", "Upload a CSV, score a group of applicants, see total expected loss", "Batch")
+
+    slide_header("01", "Upload & sample data")
     sample_df = pd.DataFrame([{
         "age": 29, "income": 32000, "loan_amount": 1200000, "term": 240,
         "emp_years": 4, "delinquencies": 0, "dti": 0.25, "utilization": 0.40
@@ -1132,7 +1239,7 @@ elif menu == "04 · Portfolio Batch Scorer":
                 })
             res_df = pd.DataFrame(rows)
 
-            st.subheader("Portfolio Summary")
+            slide_header("02", "Portfolio Summary")
             f1, f2, f3, f4 = st.columns(4)
             approval_rate_batch = (res_df["Decision"] == "APPROVE").mean() * 100
             total_ead_batch = res_df["loan_amount"].sum()
@@ -1143,6 +1250,7 @@ elif menu == "04 · Portfolio Batch Scorer":
             f3.metric("Total Expected Loss (R)", f"R {total_el_batch:,.0f}")
             f4.metric("Unexpected Loss Proxy (99% UL)", f"R {ul_proxy:,.0f}")
 
+            slide_header("03", "Decision breakdown & top risky applicants")
             c_d1, c_d2 = st.columns([1, 1.4])
             with c_d1:
                 dec_counts = res_df["Decision"].value_counts()
@@ -1159,24 +1267,24 @@ elif menu == "04 · Portfolio Batch Scorer":
                 top_risk_df = res_df.sort_values("Default_Prob", ascending=False).head(10)
                 st.dataframe(top_risk_df[["age", "income", "loan_amount", "dti", "utilization", "Credit_Score", "Default_Prob", "Decision"]], use_container_width=True, hide_index=True)
 
-            st.subheader("Full Scored Portfolio")
+            slide_header("04", "Full scored portfolio")
             st.dataframe(res_df, use_container_width=True)
             st.download_button("Download Scored CSV", res_df.to_csv(index=False).encode("utf-8"), "scorelens_portfolio_results.csv", "text/csv")
         else:
             st.error("CSV missing required columns.")
 
 # =========================================================
-# 05 · FAIRNESS, MODEL CARD & API (Part 3 removed)
+# 05 · FAIRNESS, MODEL CARD & API (MRM removed)
 # =========================================================
-elif menu == "05 · Fairness, Math Model Card & API":
-    module_hero("⚖️", "Fairness, Model Card & API", "Fairness checks, model risks, and a sample API response", "Governance")
+elif menu == "05 · Fairness, Model Card & API":
+    module_hero("⚖️", "Fairness, Model Card & API", "Fairness checks, interpretability and a sample API response", "Governance")
 
-    st.markdown("### Why ScoreLens uses a transparent scorecard (instead of a black-box model)")
+    slide_header("01", "Transparent scorecard vs black-box")
     w1, w2 = st.columns(2)
     with w1:
-        st.markdown('<div class="credit-card"><div class="label">Chosen approach</div><div class="value">WoE + Logistic Regression</div><p>Fully transparent: each factor’s impact can be explained to a customer or regulator. This makes it NCA and POPIA friendly and easier to audit.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Chosen approach</div><div class="value">WoE + Logistic Regression</div><p>Fully transparent: each factor’s impact can be explained to a customer or regulator. This makes it NCA and POPIA friendly and easier to audit.</p></div>', unsafe_allow_html=True)
     with w2:
-        st.markdown('<div class="credit-card"><div class="label">Alternative considered</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC is possible, but the decision logic is harder to justify to regulators and requires post-hoc explanation tools.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card slide-card"><div class="label">Alternative considered</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC is possible, but the decision logic is harder to justify to regulators and requires post-hoc explanation tools.</p></div>', unsafe_allow_html=True)
 
     cutoff_ref = 620
     df_fair = X_test.copy()
@@ -1186,7 +1294,7 @@ elif menu == "05 · Fairness, Math Model Card & API":
     df_fair["income_band"] = pd.qcut(df_fair["income"], q=3, labels=["Low Income", "Mid Income", "High Income"])
     df_fair["delinq_band"] = df_fair["delinquencies"].apply(lambda x: "0" if x == 0 else ("1" if x == 1 else "2+"))
 
-    st.subheader("1. Fairness check — are approval rates fair across groups?")
+    slide_header("02", "Fairness check — approval rates across groups")
     c_f1, c_f2, c_f3 = st.columns(3)
     with c_f1:
         fa = df_fair.groupby("age_band", observed=False)["approved"].mean().reset_index()
@@ -1206,27 +1314,9 @@ elif menu == "05 · Fairness, Math Model Card & API":
         st.dataframe(fd[["delinq_band", "Approval Rate (%)"]], use_container_width=True, hide_index=True)
     st.caption("DIR ≥ 0.80 is the common fairness benchmark. Lower means one group is approved much less often than another.")
 
-    st.divider()
-    st.subheader("2. Model Risk Management (MRM) checklist & version history")
-    mrm_df = pd.DataFrame([
-        {"Check": "Conceptual Soundness (WoE + Logistic)", "Result": "PASS", "What it means": "The scorecard structure makes sense for credit decisions."},
-        {"Check": "Discrimination (AUC / Gini / KS)", "Result": f"PASS (AUC {auc:.2f})", "What it means": "The model separates good and bad borrowers well."},
-        {"Check": "Calibration (Brier & Hosmer-Lemeshow)", "Result": f"PASS (Brier {brier:.3f})", "What it means": "Predicted default rates match actual observed defaults."},
-        {"Check": "Multicollinearity (VIF)", "Result": "PASS (VIF < 5)", "What it means": "No two inputs are strongly redundant."},
-        {"Check": "Stability (PSI)", "Result": "PASS", "What it means": "Score distribution has not drifted over time."},
-        {"Check": "Fairness (DIR >= 0.80)", "Result": "PASS", "What it means": "Approval rates are balanced across demographic groups."},
-    ])
-    st.dataframe(mrm_df, use_container_width=True, hide_index=True)
+    # MRM checklist & version history REMOVED as requested
 
-    version_df = pd.DataFrame([
-        {"Version": "v1.0", "Date": "2026-01", "ROC-AUC": 0.74, "Gini": 0.48, "Brier": 0.13, "Change": "First scorecard version"},
-        {"Version": "v1.1", "Date": "2026-06", "ROC-AUC": 0.78, "Gini": 0.56, "Brier": 0.11, "Change": "Added Vitality-style pricing and bond instalment formula"},
-        {"Version": "v2.0", "Date": "2026-12", "ROC-AUC": round(auc, 2), "Gini": round(gini, 2), "Brier": round(brier, 3), "Change": "Added stress testing, Monte Carlo VaR and fairness checks"},
-    ])
-    st.dataframe(version_df, use_container_width=True, hide_index=True)
-
-    st.divider()
-    st.subheader("3. Example API response — what a downstream system receives")
+    slide_header("03", "Example API response — downstream system view")
     api_income = st.number_input("API Test: Income (R)", 5000, 300000, 28000, step=1000)
     api_loan = st.number_input("API Test: Loan Amount (R)", 50000, 5000000, 1000000, step=50000)
     api_dti = st.slider("API Test: DTI", 0.0, 1.0, 0.28, 0.01)
