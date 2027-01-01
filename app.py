@@ -16,7 +16,7 @@ import json
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | Quant Mortgage & Shared Value Engine",
+    page_title="ScoreLens | SA Mortgage & Risk Intelligence",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -380,7 +380,6 @@ st.markdown("""
         transition: width 0.08s linear;
     }
 
-    /* Safe reveal: visible by default, animation only if JS runs */
     .reveal { opacity: 1; transform: translateY(0); transition: opacity 0.55s ease, transform 0.55s ease; }
     .reveal.pre-reveal { opacity: 0; transform: translateY(22px); }
     .reveal.visible { opacity: 1; transform: translateY(0); }
@@ -537,16 +536,6 @@ st.markdown("""
     .cap-icon { font-size: 1.5rem; margin-bottom: 0.4rem; }
     .cap-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.0px; color: #94A3B8; font-weight: 700; }
     .cap-val { font-size: 1.05rem; font-weight: 800; color: #10B981; margin-top: 0.3rem; }
-    .cap-desc { font-size: 0.85rem; color: #CBD5E1; margin-top: 0.4rem; line-height: 1.45; }
-
-    .eq-card {
-        background: rgba(13,22,42,0.95);
-        border: 1px solid #2B4268; border-left: 4px solid #38BDF8;
-        border-radius: 12px; padding: 0.9rem 1.2rem; margin-bottom: 0.9rem;
-        backdrop-filter: blur(8px);
-    }
-    .eq-title { font-size: 0.82rem; font-weight: 700; color: #38BDF8; text-transform: uppercase; letter-spacing: 1px; }
-    .eq-desc { font-size: 0.9rem; color: #CBD5E1; margin-top: 0.35rem; line-height: 1.5; }
 
     .badge-approve { background: rgba(16,185,129,0.18); color:#10B981; border:1px solid #10B981; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
     .badge-review  { background: rgba(245,158,11,0.18); color:#F59E0B; border:1px solid #F59E0B; padding:6px 16px; border-radius:20px; font-weight:800; display:inline-block; }
@@ -595,7 +584,6 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# Scroll reveal + progress (safe: only hides if observer works)
 st.markdown("""
 <script>
 (function() {
@@ -609,7 +597,6 @@ st.markdown("""
             progressBar.style.width = pct + "%";
         });
     }
-    // Only apply pre-reveal + observer on cards (not critical content)
     if ("IntersectionObserver" in window) {
         const targets = document.querySelectorAll(".credit-card, .cap-tile, .kpi-pill");
         targets.forEach(el => el.classList.add("pre-reveal", "reveal"));
@@ -639,7 +626,7 @@ st.markdown("""
 </svg>
 </div>
 <div class="splash-title">SCORELENS</div>
-<div class="splash-sub">QUANT MORTGAGE & SHARED VALUE ENGINE</div>
+<div class="splash-sub">SOUTH AFRICAN MORTGAGE & RISK INTELLIGENCE</div>
 <div style="margin-top:16px; color:#94A3B8; font-size:0.82rem;">
 ✓ Scorecard • Affordability • Pricing • Stress Testing
 </div>
@@ -714,7 +701,7 @@ st.markdown("""
 </div>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">QUANT MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
+<div class="brand-sub">SOUTH AFRICAN MORTGAGE & RISK INTELLIGENCE</div>
 </div>
 </div>
 <div class="brand-right">Scorecard • Affordability • Stress Testing</div>
@@ -738,26 +725,25 @@ st.markdown("""
 # 7. PAGES
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
-    module_hero("📊", "Credit Intelligence Overview", "What ScoreLens does and how to read the dashboard", "Overview")
+    module_hero("📊", "Credit Intelligence Overview", "Simple guide to ScoreLens and the dashboard", "Overview")
     st.markdown("""
 <div class="hero-box">
-<div class="hero-title">What does ScoreLens actually do?</div>
+<div class="hero-title">South African Mortgage and Risk Intelligence</div>
 <div class="hero-text">
-ScoreLens helps a bank decide whether to approve a home loan. It looks at the applicant's income, debts,
-credit use, and payment history, then gives a credit score (300–850), explains the main reasons in simple words,
-and estimates the bank's expected profit or loss in Rand.
+ScoreLens evaluates a home-loan applicant and gives a credit score (300–850), an estimated default probability,
+a recommended interest rate, and a clear approve / review / decline decision using NCA affordability rules.
 </div>
 </div>
 """, unsafe_allow_html=True)
 
-    st.markdown("### How it works — 3 steps")
+    st.markdown("### How it works")
     s1, s2, s3 = st.columns(3)
     with s1:
-        st.markdown('<div class="credit-card"><div class="label">Step 1 — Read the profile</div><div class="value">Income, debts, credit use</div><p>We look at monthly income, existing debt ratio (DTI), credit utilisation, employment years, and past delinquencies.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Step 1 — Profile</div><div class="value">Income, debt & credit use</div><p>Captures income, existing debt ratio, credit utilisation, employment and delinquencies.</p></div>', unsafe_allow_html=True)
     with s2:
-        st.markdown('<div class="credit-card"><div class="label">Step 2 — Score the risk</div><div class="value">300–850 score + default chance</div><p>A bank-standard statistical scorecard converts the profile into a credit score and a probability of default (PD).</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Step 2 — Risk score</div><div class="value">300–850 score & default chance</div><p>Converts the profile into a credit score and a probability of default.</p></div>', unsafe_allow_html=True)
     with s3:
-        st.markdown('<div class="credit-card"><div class="label">Step 3 — Recommend action</div><div class="value">Approve · Review · Decline</div><p>The app applies SA NCA affordability rules, suggests a fair interest rate, recommends a deposit if needed, and explains why.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Step 3 — Decision</div><div class="value">Approve · Review · Decline</div><p>Applies NCA checks, recommends a rate and deposit, and explains the main reasons.</p></div>', unsafe_allow_html=True)
 
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
@@ -772,14 +758,12 @@ and estimates the bank's expected profit or loss in Rand.
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
     st.write("")
-    st.markdown("### Dashboard summary — what the numbers mean")
+    st.markdown("### Dashboard summary")
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown('<div class="kpi-pill"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
     k2.markdown(f'<div class="kpi-pill"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
     k3.markdown(f'<div class="kpi-pill"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-pill"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
-
-    st.caption("DTI = share of income used for debt. PSI < 0.10 means the model is still stable.")
 
     st.write("")
     st.markdown("### What your bond scorecard isn’t telling you")
@@ -828,19 +812,19 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
     st.divider()
-    st.markdown("### Core Capabilities — what each one means")
+    st.markdown("### Core Capabilities")
     f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile"><div class="cap-icon">💰</div><div class="cap-label">Pricing</div><div class="cap-val">Prime + Risk Margin</div><div class="cap-desc">The rate increases when risk is higher, and Vitality tiers can reduce the margin.</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile"><div class="cap-icon">🏦</div><div class="cap-label">Affordability</div><div class="cap-val">Real Bond Instalment</div><div class="cap-desc">Uses the real home-loan payment formula to check monthly surplus.</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile"><div class="cap-icon">🎯</div><div class="cap-label">Profit Goal</div><div class="cap-val">Best Approval Cutoff</div><div class="cap-desc">Finds the score cutoff that maximises expected bank profit in Rand.</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile"><div class="cap-icon">⚖️</div><div class="cap-label">Fairness</div><div class="cap-val">NCA / POPIA Ready</div><div class="cap-desc">Checks affordability rules and verifies approval rates are fair across groups.</div></div>', unsafe_allow_html=True)
+    f1.markdown('<div class="cap-tile"><div class="cap-icon">💰</div><div class="cap-label">Pricing</div><div class="cap-val">Prime + Risk Margin</div></div>', unsafe_allow_html=True)
+    f2.markdown('<div class="cap-tile"><div class="cap-icon">🏦</div><div class="cap-label">Affordability</div><div class="cap-val">Real Bond Instalment</div></div>', unsafe_allow_html=True)
+    f3.markdown('<div class="cap-tile"><div class="cap-icon">🎯</div><div class="cap-label">Profit Goal</div><div class="cap-val">Best Approval Cutoff</div></div>', unsafe_allow_html=True)
+    f4.markdown('<div class="cap-tile"><div class="cap-icon">⚖️</div><div class="cap-label">Fairness</div><div class="cap-val">NCA / POPIA Ready</div></div>', unsafe_allow_html=True)
 
     st.write("")
     g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile"><div class="cap-icon">🔍</div><div class="cap-label">Explainable</div><div class="cap-val">Why the score moved</div><div class="cap-desc">Shows each factor’s impact in plain numbers so the decision can be defended.</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile"><div class="cap-icon">🤝</div><div class="cap-label">Fair Treatment</div><div class="cap-val">Equal treatment check</div><div class="cap-desc">Approval rate differences across age/income groups stay within fair limits.</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile"><div class="cap-icon">🌪️</div><div class="cap-label">Stress Tested</div><div class="cap-val">1,000 Monte Carlo runs</div><div class="cap-desc">Simulates portfolio profit to estimate worst-case loss (95% VaR).</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile"><div class="cap-icon">📈</div><div class="cap-label">Macro Aware</div><div class="cap-val">+1% rate → +8% PD</div><div class="cap-desc">Shows how a SARB rate shock raises default risk across the portfolio.</div></div>', unsafe_allow_html=True)
+    g1.markdown('<div class="cap-tile"><div class="cap-icon">🔍</div><div class="cap-label">Explainable</div><div class="cap-val">Why the score moved</div></div>', unsafe_allow_html=True)
+    g2.markdown('<div class="cap-tile"><div class="cap-icon">🤝</div><div class="cap-label">Fair Treatment</div><div class="cap-val">Equal treatment check</div></div>', unsafe_allow_html=True)
+    g3.markdown('<div class="cap-tile"><div class="cap-icon">🌪️</div><div class="cap-label">Stress Tested</div><div class="cap-val">1,000 Monte Carlo runs</div></div>', unsafe_allow_html=True)
+    g4.markdown('<div class="cap-tile"><div class="cap-icon">📈</div><div class="cap-label">Macro Aware</div><div class="cap-val">+1% rate → +8% PD</div></div>', unsafe_allow_html=True)
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
@@ -994,10 +978,9 @@ Flags: {', '.join(flags) if flags else 'None'}
 # 03 · CUTOFF, PROFIT & STRESS TEST
 # =========================================================
 elif menu == "03 · Cutoff, Profit & Stress Test":
-    module_hero("🎯", "Cutoff, Profit & Stress Test", "Find the best approval cutoff, profit-optimal decision, and stress-test loss", "Optimisation")
-    st.markdown("### What this page does")
-    st.markdown("Choose a minimum credit score to approve. We then estimate how much profit the bank makes and how much bad debt could happen. The objective is to find the score cutoff that gives the **highest expected profit** after expected losses.")
+    module_hero("🎯", "Cutoff, Profit & Stress Test", "Pick an approval score cutoff and see profit, risk, and stress results", "Optimisation")
     st.latex(r"\max_{c} \sum_{i: S_i \ge c} \left( EAD_i \cdot r \cdot T - PD_i \cdot LGD_i \cdot EAD_i \right)")
+    st.caption("Pick the score cutoff c that gives the highest expected profit after expected credit losses.")
 
     cutoff = st.slider("Minimum Score to Approve", 300, 850, 620, 5)
 
@@ -1079,7 +1062,7 @@ elif menu == "03 · Cutoff, Profit & Stress Test":
         scen_cols[i].metric(label, f"{s_def:.1%}", delta=f"+{s_def - base_default:.1%}")
 
     breakeven_pd = approx_annual_rate * avg_term_years / (avg_term_years * (1 + 0.65))
-    st.info(f"**Break-even default rate:** at 12% annual rate & 65% LGD, the bank breaks even when the default rate is about **{breakeven_pd:.1%}**.")
+    st.info(f"**Break-even default rate:** at 12% annual rate & 65% LGD, the bank breaks even at about **{breakeven_pd:.1%}** default rate.")
 
     st.subheader("Monte Carlo Portfolio Profit Simulation (1,000 draws)")
     rng = np.random.default_rng(42)
@@ -1183,10 +1166,10 @@ elif menu == "04 · Portfolio Batch Scorer":
             st.error("CSV missing required columns.")
 
 # =========================================================
-# 05 · FAIRNESS, MATH MODEL CARD & API
+# 05 · FAIRNESS, MODEL CARD & API (Part 3 removed)
 # =========================================================
 elif menu == "05 · Fairness, Math Model Card & API":
-    module_hero("⚖️", "Fairness, Model Card & API", "Fairness checks, model risks, simple equations, and a sample API response", "Governance")
+    module_hero("⚖️", "Fairness, Model Card & API", "Fairness checks, model risks, and a sample API response", "Governance")
 
     st.markdown("### Why ScoreLens uses a transparent scorecard (instead of a black-box model)")
     w1, w2 = st.columns(2)
@@ -1243,29 +1226,7 @@ elif menu == "05 · Fairness, Math Model Card & API":
     st.dataframe(version_df, use_container_width=True, hide_index=True)
 
     st.divider()
-    st.subheader("3. Mathematical Model Card — what each equation means")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Weight of Evidence (WoE) & Information Value (IV)</div><div class="eq-desc">Shows how strongly each input separates good payers from bad payers.</div></div>', unsafe_allow_html=True)
-    st.latex(r"WOE_i = \ln\left(\frac{\%Good_i}{\%Bad_i}\right), \quad IV = \sum_i (\%Bad_i - \%Good_i) \cdot WOE_i")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Probability of Default (PD)</div><div class="eq-desc">Converts the WoE-encoded factors into a default probability between 0 and 1.</div></div>', unsafe_allow_html=True)
-    st.latex(r"PD = \frac{1}{1 + e^{-(\beta_0 + \sum_j \beta_j WOE_j)}}")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Credit Score Scaling (300–850)</div><div class="eq-desc">Transforms the probability of default into a familiar 300–850 credit score.</div></div>', unsafe_allow_html=True)
-    st.latex(r"Score = 600 - 50 \ln\left(\frac{PD}{1 - PD}\right)")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Monthly Home Loan Instalment (PMT)</div><div class="eq-desc">Standard annuity formula: monthly payment for a bond given amount, rate, and term.</div></div>', unsafe_allow_html=True)
-    st.latex(r"PMT = P \cdot \frac{r(1+r)^n}{(1+r)^n - 1}")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Expected Loss (EL) & RAROC</div><div class="eq-desc">EL estimates expected bad-debt cost. RAROC measures return relative to the capital held.</div></div>', unsafe_allow_html=True)
-    st.latex(r"EL = PD \times LGD \times EAD, \quad RAROC = \frac{\text{Net Expected Profit}}{\text{Capital Held}}")
-
-    st.markdown('<div class="eq-card"><div class="eq-title">Calibration (Brier Score) & Factor Attribution (Linear SHAP)</div><div class="eq-desc">Brier measures probability accuracy. SHAP shows how each factor moved the score up or down.</div></div>', unsafe_allow_html=True)
-    st.latex(r"\text{Brier} = \frac{1}{N}\sum (PD_i - y_i)^2, \quad \phi_j = \beta_j (x_j - \bar{x}_j)")
-
-    st.divider()
-    st.subheader("4. Example API response — what a downstream system would receive")
-    st.markdown("Here is a simple example of the JSON response that ScoreLens would return for a single applicant. A bank system can use this to show the score, default chance, recommended rate, and decision.")
+    st.subheader("3. Example API response — what a downstream system receives")
     api_income = st.number_input("API Test: Income (R)", 5000, 300000, 28000, step=1000)
     api_loan = st.number_input("API Test: Loan Amount (R)", 50000, 5000000, 1000000, step=50000)
     api_dti = st.slider("API Test: DTI", 0.0, 1.0, 0.28, 0.01)
@@ -1288,5 +1249,5 @@ elif menu == "05 · Fairness, Math Model Card & API":
     st.caption("This is what a bank’s downstream system would receive from the API.")
 
 st.divider()
-st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine")
+st.caption("ScoreLens · South African Mortgage & Risk Intelligence")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
