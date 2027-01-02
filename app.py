@@ -16,7 +16,7 @@ import json
 # 1. PAGE CONFIG
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="ScoreLens | Quant Mortgage & Shared Value Engine",
+    page_title="ScoreLens | South African Credit Intelligence",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -278,7 +278,7 @@ def draw_score_gauge(score):
 
 def module_hero(icon, title, subtitle, badge=""):
     st.markdown(f"""
-<div class="module-hero slide-section visible">
+<div class="module-hero">
     <div style="display:flex; align-items:center; gap:14px;">
         <div class="module-icon">{icon}</div>
         <div>
@@ -364,14 +364,14 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
 
 
 # ---------------------------------------------------------
-# 4. CSS + VISIBLE-BY-DEFAULT SCROLL ANIMATION + BACKGROUND + SPLASH
+# 4. CSS — FLOORDIAL-STYLE LONG-FORM EDITORIAL LAYOUT
 # ---------------------------------------------------------
 st.markdown("""
 <style>
     html { scroll-behavior: smooth; }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: #081226; }
-    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #10B981, #38BDF8); border-radius: 8px; box-shadow: 0 0 10px rgba(16,185,129,0.45); }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #10B981, #38BDF8); border-radius: 8px; }
 
     #scroll-progress {
         position: fixed; top: 0; left: 0; height: 3px; width: 0%;
@@ -380,7 +380,7 @@ st.markdown("""
         transition: width 0.08s linear;
     }
 
-    /* VISIBLE BY DEFAULT — soft CSS slide-in, never hidden if JS fails */
+    /* VISIBLE BY DEFAULT — soft CSS slide-in */
     .slide-section {
         scroll-snap-align: start;
         opacity: 1;
@@ -512,6 +512,61 @@ st.markdown("""
     .ticker span { margin: 0 22px; color: #10B981; }
     @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
+    /* FLOORDIAL-STYLE EDITORIAL SECTION HEADINGS */
+    .fd-section-label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 1.8px;
+        color: #38BDF8;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+    .fd-section-title {
+        font-size: 2.2rem;
+        font-weight: 900;
+        color: #F8FAFC;
+        line-height: 1.15;
+        margin-bottom: 16px;
+    }
+    .fd-section-body {
+        font-size: 1.08rem;
+        color: #CBD5E1;
+        max-width: 880px;
+        line-height: 1.65;
+    }
+    .fd-question-card {
+        background: rgba(20,31,58,0.92);
+        border: 1px solid #334E73;
+        border-left: 4px solid #10B981;
+        border-radius: 12px;
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        transition: all 0.25s ease;
+    }
+    .fd-question-card:hover {
+        border-color: #10B981;
+        box-shadow: 0 0 20px rgba(16,185,129,0.30);
+        transform: translateY(-3px);
+    }
+    .fd-question-card .q-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: #38BDF8;
+        font-weight: 700;
+    }
+    .fd-question-card .q-text {
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-top: 6px;
+    }
+    .fd-question-card p {
+        color: #94A3B8;
+        margin-top: 8px;
+        font-size: 0.94rem;
+    }
+
     .module-hero { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, rgba(20,35,65,0.94) 0%, rgba(12,22,44,0.96) 100%); border: 1px solid #2B4268; border-left: 5px solid #10B981; border-radius: 16px; padding: 1.3rem 1.8rem; margin-bottom: 1.5rem; backdrop-filter: blur(10px); box-shadow: 0 8px 26px rgba(0,0,0,0.35); }
     .module-icon { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.40); font-size: 1.5rem; }
     .module-title { font-size: 1.55rem; font-weight: 900; color: #F8FAFC; line-height: 1.1; }
@@ -522,9 +577,7 @@ st.markdown("""
     .hero-title { font-size: 2.1rem; font-weight: 900; color: #F8FAFC; margin: 0 0 0.5rem 0; }
     .hero-text { font-size: 1.05rem; color: #CBD5E1; max-width: 850px; line-height: 1.6; }
 
-    .kpi-pill { background: rgba(13,22,42,0.93); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 12px; padding: 0.75rem 1rem; backdrop-filter: blur(8px); height: 100%; box-sizing: border-box; transition: all 0.25s ease; position: relative; overflow: hidden; }
-    .kpi-pill::after { content: ""; position: absolute; top: 0; left: -120%; width: 60%; height: 100%; background: linear-gradient(120deg, transparent, rgba(16,185,129,0.18), transparent); transition: left 0.6s ease; }
-    .kpi-pill:hover::after { left: 120%; }
+    .kpi-pill { background: rgba(13,22,42,0.93); border: 1px solid #263B5E; border-left: 3px solid #10B981; border-radius: 12px; padding: 0.75rem 1rem; backdrop-filter: blur(8px); height: 100%; box-sizing: border-box; transition: all 0.25s ease; }
     .kpi-pill:hover { border-color: #10B981; box-shadow: 0 0 18px rgba(16,185,129,0.30); transform: translateY(-2px); }
     .kpi-pill .k-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.9px; color: #94A3B8; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi-pill .k-val { font-size: 1.25rem; font-weight: 800; color: #F8FAFC; margin-top: 2px; }
@@ -554,7 +607,7 @@ st.markdown("""
 <div id="slide-dots">
   <div class="dot active"></div><div class="dot"></div><div class="dot"></div>
   <div class="dot"></div><div class="dot"></div><div class="dot"></div>
-  <div class="dot"></div>
+  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -605,11 +658,9 @@ st.markdown("""
     });
 
     const slideTargets = document.querySelectorAll(
-        ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .stDataFrame, .stForm"
+        ".module-hero, .hero-box, .kpi-pill, .credit-card, .cap-tile, .fd-question-card, .fd-section-title, .stDataFrame, .stForm"
     );
-    slideTargets.forEach(el => {
-        el.classList.add("slide-section", "visible");
-    });
+    slideTargets.forEach(el => el.classList.add("slide-section", "visible"));
 
     const dots = document.querySelectorAll("#slide-dots .dot");
     const observer = new IntersectionObserver((entries) => {
@@ -627,6 +678,7 @@ st.markdown("""
 </script>
 """, unsafe_allow_html=True)
 
+# Initial splash
 st.markdown("""
 <div class="splash-overlay">
 <div class="splash-logo-ring">
@@ -667,7 +719,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR — ONLY 5 ESSENTIAL MODULES
+# 5. SIDEBAR — 5 ESSENTIAL MODULES
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -700,7 +752,7 @@ render_logo_transition_and_sound(module_key, sound_on=sound_on)
 # 6. HEADER + TICKER
 # ---------------------------------------------------------
 st.markdown("""
-<div class="top-brand slide-section visible">
+<div class="top-brand">
 <div class="brand-left">
 <div class="brand-logo-anim">
   <div class="brand-logo-sweep"></div>
@@ -714,13 +766,13 @@ st.markdown("""
 </div>
 <div>
 <div class="brand-name">SCORELENS</div>
-<div class="brand-sub">QUANT MORTGAGE & SHARED VALUE RISK INTELLIGENCE</div>
+<div class="brand-sub">SOUTH AFRICAN CREDIT INTELLIGENCE</div>
 </div>
 </div>
 <div class="brand-right">IFRS 9 · Vitality Pricing · NCA/POPIA</div>
 </div>
 
-<div class="ticker-wrap slide-section visible">
+<div class="ticker-wrap">
   <div class="ticker">
     <span>● ROC-AUC 0.805 [95% CI 0.76–0.84]</span>
     <span>● Gini 0.610</span>
@@ -738,32 +790,66 @@ st.markdown("""
 # 7. PAGES
 # ---------------------------------------------------------
 if menu == "01 · Credit Intelligence":
-    module_hero("📊", "Credit Intelligence Overview", "Simple explanation for anyone new to credit scoring", "Overview")
+    module_hero("📊", "Credit Intelligence Overview", "South African home-loan & risk decisions", "Overview")
+
+    # --- FLOORDIAL-STYLE LONG-FORM EDITORIAL ---
     st.markdown("""
-<div class="hero-box slide-section visible">
-<div class="hero-title">What does ScoreLens actually do?</div>
-<div class="hero-text">
-ScoreLens helps a bank decide whether to approve a home loan. It looks at the applicant's income, debts,
-credit use, and payment history, then gives a simple credit score (300–850), explains the reasons in plain English,
-and estimates the bank's expected profit or loss in Rand.
+<div class="hero-box slide-section">
+<div class="fd-section-label">South African credit intelligence</div>
+<div class="fd-section-title">Understanding every applicant.<br>Helping you decide who to approve.</div>
+<div class="fd-section-body">
+Knowing someone's credit score is useful. Knowing why it moved, what it will cost the bank, and what could go wrong changes decisions.
 </div>
 </div>
 """, unsafe_allow_html=True)
 
-    st.markdown("### How it works — in 3 simple steps")
-    s1, s2, s3 = st.columns(3)
-    with s1:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Step 1 — Read the profile</div><div class="value">Income, debts, credit use</div><p>Looks at monthly income, existing debt (DTI), credit utilisation, employment years, and past delinquencies.</p></div>', unsafe_allow_html=True)
-    with s2:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Step 2 — Score the risk</div><div class="value">300–850 score + default chance</div><p>A bank-standard statistical scorecard converts the profile into a credit score and a probability of default (PD).</p></div>', unsafe_allow_html=True)
-    with s3:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Step 3 — Recommend action</div><div class="value">Approve · Review · Decline</div><p>Applies NCA affordability rules, suggests a fair interest rate, recommends a deposit if needed, and explains why.</p></div>', unsafe_allow_html=True)
+    st.markdown("### What your data isn’t telling you")
+    q_cols = st.columns(2)
+    questions = [
+        ("Can a high income hide over-indebtedness?", "A high earner with 65% DTI can default faster than a moderate earner with 25% DTI."),
+        ("Do they choose a loan, or have no alternative?", "Credit utilization and short-term debt often signal distress, not preference."),
+        ("Did the last credit policy change work?", "Measure approval rate, bad debt, and vintage curves before and after."),
+        ("What happens if interest rates rise +1%?", "We stress the portfolio against SA Repo / Prime Rate shocks."),
+    ]
+    for i, (q, p) in enumerate(questions):
+        with q_cols[i % 2]:
+            st.markdown(f'<div class="fd-question-card slide-section"><div class="q-label">Question {i+1}</div><div class="q-text">{q}</div><p>{p}</p></div>', unsafe_allow_html=True)
 
+    st.markdown("---")
+    st.markdown("### Every applicant has a story")
+    st.markdown("Pick a factor. See the question it answers.")
+    f_cols = st.columns(4)
+    factors = [
+        ("Income", "Can the applicant afford the bond?"),
+        ("DTI", "How much of income is already committed?"),
+        ("Delinquencies", "Have they missed payments before?"),
+        ("Utilization", "Are existing credit lines near their limit?"),
+    ]
+    for i, (name, q) in enumerate(factors):
+        with f_cols[i]:
+            st.markdown(f'<div class="fd-question-card slide-section"><div class="q-label">{name}</div><div class="q-text">{q}</div></div>', unsafe_allow_html=True)
+
+    st.markdown("---")
+    st.markdown("### The application generates data")
+    st.markdown("Naturally. No extra work for anyone.")
+    data_sources = pd.DataFrame({
+        "Source": ["Applicant form", "Affordability ratio", "Payment history", "Bureau-style fields", "Loan request", "Employment profile"],
+        "What it shows": [
+            "Age, income, loan amount and term.",
+            "DTI and monthly surplus after instalment.",
+            "Past delinquencies and repayment behaviour.",
+            "Utilization and existing commitments.",
+            "Requested amount and repayment horizon.",
+            "Years employed and income stability."
+        ]
+    })
+    st.dataframe(data_sources, hide_index=True, use_container_width=True)
+
+    # --- LIVE KPI ROW ---
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
     live_approval = approved_mask_live.mean() * 100
     bad_avoided = (1 - test_probs[approved_mask_live].sum() / max(test_probs.sum(), 1e-6)) * 100
-
     bins_p = np.linspace(300, 850, 11)
     tp, _ = np.histogram(train_scores, bins=bins_p)
     qp, _ = np.histogram(test_scores, bins=bins_p)
@@ -771,24 +857,30 @@ and estimates the bank's expected profit or loss in Rand.
     qp = np.maximum(qp / qp.sum(), 0.0001)
     live_psi = np.sum((qp - tp) * np.log(qp / tp))
 
-    st.write("")
-    st.markdown("### Simple dashboard — what you are looking at")
-    k1, k2, k3, k4 = st.columns(4)
-    k1.markdown('<div class="kpi-pill slide-section visible"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
-    k2.markdown(f'<div class="kpi-pill slide-section visible"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
-    k3.markdown(f'<div class="kpi-pill slide-section visible"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
-    k4.markdown(f'<div class="kpi-pill slide-section visible"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
-    st.caption("DTI = how much of income goes to debt. PSI < 0.10 means the model is stable.")
+    st.markdown("---")
+    st.markdown("### Intelligence that goes further")
+    st.markdown("A loop that keeps learning as the portfolio changes.")
+    loop_steps = st.columns(6)
+    steps = [
+        ("Observe", "See how every applicant is really scored, with honest coverage."),
+        ("Diagnose", "Find unmet demand, over-indebtedness, and likely causes."),
+        ("Predict", "Know what a rate change will do before you make it."),
+        ("Test", "Try a cutoff change on one vintage before rolling it out."),
+        ("Recommend", "Know which change is worth making first."),
+        ("Measure", "Check whether the policy change worked, against a fair comparison."),
+    ]
+    for i, (title, desc) in enumerate(steps):
+        with loop_steps[i]:
+            st.markdown(f'<div class="cap-tile slide-section"><div class="cap-label">{title}</div><div class="cap-val" style="font-size:0.92rem;font-weight:600;color:#CBD5E1;">{desc}</div></div>', unsafe_allow_html=True)
 
-    st.write("")
-    st.markdown("### What your bond scorecard isn’t telling you")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Pricing</div><div class="value">Is the interest rate matched to borrower risk?</div><p>Risk-based pricing adds a margin over Prime (11.5%) based on score bands.</p></div>', unsafe_allow_html=True)
-    with c2:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Deposit & LTV</div><div class="value">Does the applicant need a larger deposit?</div><p>LTV > 90% triggers a deposit recommendation before approval.</p></div>', unsafe_allow_html=True)
-    with c3:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Profitability</div><div class="value">Which cutoff maximises bank profit?</div><p>Balance expected interest income against bad debt exposure in Rand.</p></div>', unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("### Every signal, one picture")
+    st.markdown("One engine reads every source and tells you what it means.")
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown('<div class="kpi-pill slide-section"><div class="k-label">Avg Portfolio DTI</div><div class="k-val">0.36</div></div>', unsafe_allow_html=True)
+    k2.markdown(f'<div class="kpi-pill slide-section"><div class="k-label">Approval Rate</div><div class="k-val">{live_approval:.1f}%</div></div>', unsafe_allow_html=True)
+    k3.markdown(f'<div class="kpi-pill slide-section"><div class="k-label">Bad Debt Avoided</div><div class="k-val">{bad_avoided:.1f}%</div></div>', unsafe_allow_html=True)
+    k4.markdown(f'<div class="kpi-pill slide-section"><div class="k-label">PSI Stability</div><div class="k-val">{live_psi:.3f}</div></div>', unsafe_allow_html=True)
 
     val_pack = f"""SCORELENS MODEL VALIDATION PACK
 ================================
@@ -805,7 +897,7 @@ Bad Debt Avoided: {bad_avoided:.1f}%
 """
     st.download_button("📄 Download Full Model Validation Pack (.txt)", val_pack, "scorelens_validation_pack.txt", "text/plain")
 
-    st.divider()
+    st.markdown("---")
     st.markdown("### Internal Score-to-Rating Scale (AAA to D)")
     rating_df = pd.DataFrame([
         {"Rating": "AAA / AA", "Score Band": "740 – 850", "Risk Tier": "Very Low", "Indicative PD": "0.0% – 1.5%"},
@@ -816,7 +908,7 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     ])
     st.dataframe(rating_df, use_container_width=True, hide_index=True)
 
-    st.divider()
+    st.markdown("---")
     st.markdown("### Macro Stress Test — SA Interest Rate Shock")
     rate_shock_bps = st.slider("SA Repo / Prime Rate Shock (bps)", 0, 400, 100, 25)
     pd_uplift_pct = (rate_shock_bps / 100.0) * 8.0
@@ -826,20 +918,47 @@ Bad Debt Avoided: {bad_avoided:.1f}%
     s2.metric("Stressed Portfolio PD", f"{stressed_portfolio_pd:.1%}", delta=f"+{pd_uplift_pct:.1f}% relative")
     s3.metric("Assumed PD Elasticity", "+8% PD per +100 bps")
 
-    st.divider()
-    st.markdown("### Core Capabilities — in plain English")
-    f1, f2, f3, f4 = st.columns(4)
-    f1.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Pricing</div><div class="cap-val">Prime + Risk Margin</div></div>', unsafe_allow_html=True)
-    f2.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Affordability</div><div class="cap-val">Real Bond Instalment</div></div>', unsafe_allow_html=True)
-    f3.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Profit Goal</div><div class="cap-val">Best Approval Cutoff</div></div>', unsafe_allow_html=True)
-    f4.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Fairness</div><div class="cap-val">NCA / POPIA Ready</div></div>', unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("### Understanding applicants")
+    st.markdown("Not monitoring people. We score behaviour, not identity. No images, no microphones, no names stored.")
+    trust_cols = st.columns(4)
+    trust_items = [
+        ("Intelligence without interruption", "Applicants keep applying the way they do now."),
+        ("Every source, one picture", "Income, debt, credit use and payment history, together."),
+        ("Every organisation is different", "Built around your credit policy and regulatory questions."),
+        ("Beyond observation", "From problems to tested credit decisions."),
+    ]
+    for i, (title, desc) in enumerate(trust_items):
+        with trust_cols[i]:
+            st.markdown(f'<div class="cap-tile slide-section"><div class="cap-label">{title}</div><div class="cap-val" style="font-size:0.92rem;font-weight:600;color:#CBD5E1;">{desc}</div></div>', unsafe_allow_html=True)
 
-    st.write("")
-    g1, g2, g3, g4 = st.columns(4)
-    g1.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Explainable</div><div class="cap-val">Why the score moved</div></div>', unsafe_allow_html=True)
-    g2.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Fair</div><div class="cap-val">Equal treatment check</div></div>', unsafe_allow_html=True)
-    g3.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Stress Tested</div><div class="cap-val">1,000 Monte Carlo runs</div></div>', unsafe_allow_html=True)
-    g4.markdown('<div class="cap-tile slide-section visible"><div class="cap-label">Macro Aware</div><div class="cap-val">+1% rate → +8% PD</div></div>', unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("### How we start")
+    st.markdown("Small at first, on your real applicants, then portfolio by portfolio.")
+    start_steps = [
+        "**Demo** — See ScoreLens working end to end.",
+        "**Site review** — Understand the organisation’s credit policy and questions.",
+        "**Pilot** — Score a real sample, with every factor explained.",
+        "**Results** — What the pilot found, with every number’s coverage.",
+        "**Roll-out** — Approve, review and decline with explainable reasons.",
+    ]
+    for step in start_steps:
+        st.markdown(f"- {step}")
+
+    st.markdown("---")
+    st.markdown("### Questions, answered")
+    with st.expander("What does ScoreLens’s engine actually do?"):
+        st.write("It brings applicant and credit behaviour data together, estimates default probability, converts it into a 300–850 score, and explains which factors increased or lowered risk.")
+    with st.expander("How is this different from a black-box credit model?"):
+        st.write("Every score is accompanied by a transparent factor breakdown and NCA-style affordability flags. You can see exactly what drove the decision.")
+    with st.expander("Do we have to replace our existing systems?"):
+        st.write("No. ScoreLens is designed to sit alongside existing credit policy and bureau processes. It focuses on explanation and decision support.")
+    with st.expander("How do we know a policy change actually worked?"):
+        st.write("Use the threshold and portfolio simulator to compare approval rate and expected default rate before rolling out a change.")
+    with st.expander("What about privacy and POPIA?"):
+        st.write("This demo uses synthetic SA-style data. In production, real bureau data must be handled under NCA and POPIA, with access control and no unnecessary personal data stored.")
+    with st.expander("Where is the data from?"):
+        st.write("This public demo uses synthetic data generated to reflect South African retail credit patterns. Real credit bureau data is protected and cannot be publicly distributed.")
 
 # =========================================================
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
@@ -1188,9 +1307,9 @@ elif menu == "05 · Fairness, Math Model Card & API":
     st.markdown("### Complexity vs Interpretability — Why Logistic WoE Scorecard?")
     w1, w2 = st.columns(2)
     with w1:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">ScoreLens Choice</div><div class="value">WoE + Logistic Regression</div><p>100% transparent factor attribution (Linear SHAP), NCA/POPIA compliant, audit-ready, stable WoE bins, easy to explain adverse action codes to regulators.</p></div>', unsafe_allow_html=True)
     with w2:
-        st.markdown('<div class="credit-card slide-section visible"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="credit-card"><div class="label">Alternative</div><div class="value">XGBoost / Black-Box</div><p>Slightly higher AUC potential, but requires post-hoc SHAP approximations and is harder to defend under FSCA / NCA credit regulations.</p></div>', unsafe_allow_html=True)
 
     cutoff_ref = 620
     df_fair = X_test.copy()
@@ -1274,5 +1393,5 @@ elif menu == "05 · Fairness, Math Model Card & API":
     st.code(f"curl -X POST https://api.scorelens.co.za/v2/score \\\n  -H 'Content-Type: application/json' \\\n  -d '{json.dumps(api_data)}'", language="bash")
 
 st.divider()
-st.caption("ScoreLens · Quantitative Mortgage, Shared Value & Credit Risk Engine · WoE + Logistic Regression + Wald Diagnostics + RAROC + Monte Carlo VaR")
+st.caption("ScoreLens · South African credit intelligence · IFRS 9 · Vitality Pricing · NCA/POPIA")
 st.caption("© 2026 Rony · ScoreLens. All rights reserved.")
