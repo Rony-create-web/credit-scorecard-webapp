@@ -363,7 +363,7 @@ def render_logo_transition_and_sound(module_key, sound_on=True):
 
 
 # ---------------------------------------------------------
-# 4. CSS + VISIBLE-BY-DEFAULT ANIMATION + BACKGROUND + SPLASH
+# 4. CSS + VISIBLE ANIMATION + BACKGROUND + SPLASH
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -392,39 +392,65 @@ st.markdown("""
         to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* Slide pop-up overlay for Module 1 */
-    .fd-modal-backdrop {
-        position: fixed; inset: 0; z-index: 999990;
-        background: rgba(5,10,22,0.72);
-        display: flex; align-items: center; justify-content: center;
-        animation: fadeInModal 0.35s ease both;
+    /* FloorDial-style dynamic slide deck */
+    .fd-slideshow {
+        position: relative;
+        overflow: hidden;
+        border-radius: 18px;
+        margin: 1rem 0 1.6rem 0;
     }
-    .fd-modal {
+    .fd-slide {
+        display: none;
         background: linear-gradient(145deg, #12223F 0%, #0B132B 100%);
         border: 1px solid #2B4268;
         border-left: 5px solid #10B981;
         border-radius: 18px;
-        width: min(760px, 92vw);
-        max-height: 82vh;
-        overflow-y: auto;
         padding: 2rem 2.2rem;
-        box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 30px rgba(16,185,129,0.22);
-        animation: slideUpModal 0.45s cubic-bezier(0.22,1,0.36,1) both;
+        min-height: 320px;
+        box-shadow: 0 18px 44px rgba(0,0,0,0.45), 0 0 26px rgba(16,185,129,0.16);
+        animation: fdSlideIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
     }
-    .fd-modal .fd-section-label {
-        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.8px;
+    .fd-slide.active { display: block; }
+    @keyframes fdSlideIn {
+        from { opacity: 0; transform: translateY(22px) scale(0.985); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .fd-slide .fd-section-label {
+        font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.8px;
         color: #38BDF8; font-weight: 700; margin-bottom: 8px;
     }
-    .fd-modal .fd-section-title {
-        font-size: 1.8rem; font-weight: 900; color: #F8FAFC; line-height: 1.15; margin-bottom: 14px;
+    .fd-slide .fd-section-title {
+        font-size: 1.9rem; font-weight: 900; color: #F8FAFC; line-height: 1.15; margin-bottom: 14px;
     }
-    .fd-modal .fd-section-body {
-        font-size: 1.02rem; color: #CBD5E1; line-height: 1.65;
-    }
-    @keyframes fadeInModal { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes slideUpModal { from { opacity: 0; transform: translateY(28px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .fd-slide .fd-section-body { font-size: 1.05rem; color: #CBD5E1; line-height: 1.65; }
+    .fd-slide table { width: 100%; border-collapse: collapse; color: #CBD5E1; margin-top: 10px; }
+    .fd-slide th { color: #38BDF8; text-align: left; padding: 8px 6px; border-bottom: 1px solid #263B5E; }
+    .fd-slide td { padding: 8px 6px; border-bottom: 1px solid #1E3A5F; }
+    .fd-slide ul { color: #CBD5E1; line-height: 1.7; margin-top: 8px; }
 
-    /* Right-side slide dots */
+    .fd-slideshow-controls {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-top: 1rem;
+    }
+    .fd-slideshow-dots {
+        display: flex; gap: 10px; align-items: center;
+    }
+    .fd-dot {
+        width: 10px; height: 10px; border-radius: 50%;
+        background: rgba(148,163,184,0.35); border: 1px solid rgba(16,185,129,0.5);
+        cursor: pointer; transition: all 0.25s ease;
+    }
+    .fd-dot.active { background: #10B981; box-shadow: 0 0 12px #10B981; transform: scale(1.35); }
+    .fd-btn {
+        background: #1C2541; color: #E2E8F0;
+        border: 1px solid #334E73; border-radius: 10px;
+        padding: 8px 18px; font-weight: 700; cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .fd-btn:hover { border-color: #10B981; color: #10B981; box-shadow: 0 0 12px rgba(16,185,129,0.30); }
+    .fd-btn.primary { background: #10B981; color: #0B132B; border-color: #10B981; }
+    .fd-counter { color: #94A3B8; font-size: 0.85rem; font-weight: 600; }
+
     #slide-dots {
         position: fixed; right: 18px; top: 50%; transform: translateY(-50%);
         z-index: 999996; display: flex; flex-direction: column; gap: 12px;
@@ -694,7 +720,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 5. SIDEBAR — 5 ESSENTIAL MODULES (no big sound toggle)
+# 5. SIDEBAR — 5 ESSENTIAL MODULES
 # ---------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🛡️ ScoreLens Menu")
@@ -766,7 +792,7 @@ st.markdown("""
 if menu == "01 · Credit Intelligence":
     module_hero("📊", "Credit Intelligence Overview", "South African home-loan & risk decisions", "Overview")
 
-    # --- HERO (unchanged info) ---
+    # --- FLOORDIAL-STYLE LONG-FORM EDITORIAL ---
     st.markdown("""
 <div class="hero-box slide-section">
 <div class="fd-section-label">South African credit intelligence</div>
@@ -777,7 +803,6 @@ Knowing someone's credit score is useful. Knowing why it moved, what it will cos
 </div>
 """, unsafe_allow_html=True)
 
-    # --- QUESTIONS ---
     st.markdown("### What your data isn’t telling you")
     q_cols = st.columns(2)
     questions = [
@@ -804,122 +829,123 @@ Knowing someone's credit score is useful. Knowing why it moved, what it will cos
         with f_cols[i]:
             st.markdown(f'<div class="fd-question-card slide-section"><div class="q-label">{name}</div><div class="q-text">{q}</div></div>', unsafe_allow_html=True)
 
-    # --- MOVED TO POP-UP SLIDESHOW (formerly Pics 1–4) ---
+    # --- FLOORDIAL-STYLE DYNAMIC SLIDESHOW (4 slides — same info as Pics 1–4) ---
     st.markdown("---")
-    st.markdown("### Explore the intelligence — slideshow")
-    st.caption("Scroll or use the controls below to move through the credit intelligence slides: data sources, rating scale, macro stress and privacy.")
+    st.markdown("### Explore the intelligence")
+    st.markdown("Slideshow — scroll or use the controls to move through the four credit-intelligence slides.")
 
-    # POP-UP SLIDESHOW (scroll-linked, auto-advances every ~6s and user can step manually)
     st.markdown("""
-<div id="fd-slideshow" class="fd-modal-backdrop" style="display:none;">
-  <div class="fd-modal">
-    <div id="fd-slide-content"></div>
-    <div style="display:flex; justify-content:space-between; margin-top:1.4rem;">
-      <button id="fd-prev" style="background:#1C2541;color:#E2E8F0;border:1px solid #334E73;border-radius:8px;padding:8px 16px;font-weight:700;">← Back</button>
-      <span id="fd-slide-counter" style="color:#94A3B8;font-size:0.85rem;align-self:center;"></span>
-      <button id="fd-next" style="background:#10B981;color:#0B132B;border:none;border-radius:8px;padding:8px 18px;font-weight:800;">Next →</button>
+<div class="fd-slideshow" id="fd-slideshow">
+  <div class="fd-slide active" data-slide="0">
+    <div class="fd-section-label">The application generates data</div>
+    <div class="fd-section-title">Naturally. No extra work for anyone.</div>
+    <div class="fd-section-body">
+      <table>
+        <tr><th>Source</th><th>What it shows</th></tr>
+        <tr><td>Applicant form</td><td>Age, income, loan amount and term.</td></tr>
+        <tr><td>Affordability ratio</td><td>DTI and monthly surplus after instalment.</td></tr>
+        <tr><td>Payment history</td><td>Past delinquencies and repayment behaviour.</td></tr>
+        <tr><td>Bureau-style fields</td><td>Utilization and existing commitments.</td></tr>
+        <tr><td>Loan request</td><td>Requested amount and repayment horizon.</td></tr>
+        <tr><td>Employment profile</td><td>Years employed and income stability.</td></tr>
+      </table>
     </div>
+  </div>
+
+  <div class="fd-slide" data-slide="1">
+    <div class="fd-section-label">Internal score-to-rating scale</div>
+    <div class="fd-section-title">AAA to D — what the score means</div>
+    <div class="fd-section-body">
+      <table>
+        <tr><th>Rating</th><th>Score Band</th><th>Risk Tier</th><th>Indicative PD</th></tr>
+        <tr><td>AAA / AA</td><td>740 – 850</td><td>Very Low</td><td>0.0% – 1.5%</td></tr>
+        <tr><td>A / BBB</td><td>660 – 739</td><td>Low – Medium</td><td>1.5% – 6.0%</td></tr>
+        <tr><td>BB / B</td><td>580 – 659</td><td>Medium</td><td>6.0% – 22.0%</td></tr>
+        <tr><td>CCC / CC</td><td>450 – 579</td><td>High</td><td>22.0% – 65.0%</td></tr>
+        <tr><td>D</td><td>300 – 449</td><td>Default / Severe</td><td>&gt; 65.0%</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="fd-slide" data-slide="2">
+    <div class="fd-section-label">Macro stress test</div>
+    <div class="fd-section-title">SA Interest Rate Shock</div>
+    <div class="fd-section-body">
+      <p>Move the SA Repo / Prime Rate shock from 0 to 400 bps. Every +100 bps lifts portfolio PD by roughly +8% relative.</p>
+      <p style="margin-top:8px;">Use this to test whether your approval cutoff survives a rate hike before you commit to it.</p>
+    </div>
+  </div>
+
+  <div class="fd-slide" data-slide="3">
+    <div class="fd-section-label">Understanding applicants</div>
+    <div class="fd-section-title">Not monitoring people. Scoring behaviour.</div>
+    <div class="fd-section-body">
+      <ul>
+        <li><b>Intelligence without interruption</b> — applicants keep applying the way they do now.</li>
+        <li><b>Every source, one picture</b> — income, debt, credit use and payment history together.</li>
+        <li><b>Every organisation is different</b> — built around your credit policy and regulatory questions.</li>
+        <li><b>Beyond observation</b> — from problems to tested credit decisions.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="fd-slideshow-controls">
+    <button id="fd-prev" class="fd-btn">← Previous</button>
+    <div class="fd-slideshow-dots" id="fd-dots">
+      <div class="fd-dot active" data-dot="0"></div>
+      <div class="fd-dot" data-dot="1"></div>
+      <div class="fd-dot" data-dot="2"></div>
+      <div class="fd-dot" data-dot="3"></div>
+    </div>
+    <span id="fd-counter" class="fd-counter">1 / 4</span>
+    <button id="fd-next" class="fd-btn primary">Next →</button>
   </div>
 </div>
 
 <script>
 (function() {
-  const slides = [
-    {
-      label: "The application generates data",
-      title: "Naturally. No extra work for anyone.",
-      body: `<p>The application itself creates the data we need:</p>
-        <ul style="color:#CBD5E1;line-height:1.7;margin-top:8px;">
-          <li><b>Applicant form</b> — age, income, loan amount and term.</li>
-          <li><b>Affordability ratio</b> — DTI and monthly surplus after instalment.</li>
-          <li><b>Payment history</b> — past delinquencies and repayment behaviour.</li>
-          <li><b>Bureau-style fields</b> — utilization and existing commitments.</li>
-          <li><b>Loan request</b> — requested amount and repayment horizon.</li>
-          <li><b>Employment profile</b> — years employed and income stability.</li>
-        </ul>`
-    },
-    {
-      label: "Internal score-to-rating scale",
-      title: "AAA to D — what the score means",
-      body: `<table style="width:100%;border-collapse:collapse;color:#CBD5E1;margin-top:8px;">
-          <tr style="color:#38BDF8;text-align:left;"><th>Rating</th><th>Score Band</th><th>Risk Tier</th><th>Indicative PD</th></tr>
-          <tr><td>AAA / AA</td><td>740 – 850</td><td>Very Low</td><td>0.0% – 1.5%</td></tr>
-          <tr><td>A / BBB</td><td>660 – 739</td><td>Low – Medium</td><td>1.5% – 6.0%</td></tr>
-          <tr><td>BB / B</td><td>580 – 659</td><td>Medium</td><td>6.0% – 22.0%</td></tr>
-          <tr><td>CCC / CC</td><td>450 – 579</td><td>High</td><td>22.0% – 65.0%</td></tr>
-          <tr><td>D</td><td>300 – 449</td><td>Default / Severe</td><td>&gt; 65.0%</td></tr>
-        </table>`
-    },
-    {
-      label: "Macro stress test",
-      title: "SA Interest Rate Shock",
-      body: `<p>Move the SA Repo / Prime Rate shock from 0 to 400 bps. Every +100 bps lifts portfolio PD by roughly +8% relative.</p>
-        <p style="margin-top:8px;">Use this to test whether your approval cutoff survives a rate hike before you commit to it.</p>`
-    },
-    {
-      label: "Understanding applicants",
-      title: "Not monitoring people. Scoring behaviour.",
-      body: `<ul style="color:#CBD5E1;line-height:1.7;margin-top:8px;">
-          <li><b>Intelligence without interruption</b> — applicants keep applying the way they do now.</li>
-          <li><b>Every source, one picture</b> — income, debt, credit use and payment history together.</li>
-          <li><b>Every organisation is different</b> — built around your credit policy and regulatory questions.</li>
-          <li><b>Beyond observation</b> — from problems to tested credit decisions.</li>
-        </ul>`
+    const slides = document.querySelectorAll("#fd-slideshow .fd-slide");
+    const dots = document.querySelectorAll("#fd-dots .fd-dot");
+    const counter = document.getElementById("fd-counter");
+    const prev = document.getElementById("fd-prev");
+    const next = document.getElementById("fd-next");
+    let current = 0;
+
+    function show(idx) {
+        slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+        dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+        counter.textContent = (idx + 1) + " / " + slides.length;
+        current = idx;
     }
-  ];
 
-  let current = 0;
-  const overlay = document.getElementById("fd-slideshow");
-  const content = document.getElementById("fd-slide-content");
-  const counter = document.getElementById("fd-slide-counter");
-  const prev = document.getElementById("fd-prev");
-  const next = document.getElementById("fd-next");
+    prev.onclick = () => show((current - 1 + slides.length) % slides.length);
+    next.onclick = () => show((current + 1) % slides.length);
+    dots.forEach(d => d.onclick = () => show(Number(d.dataset.dot)));
 
-  function render() {
-    const s = slides[current];
-    content.innerHTML = `<div class="fd-section-label">${s.label}</div>
-      <div class="fd-section-title">${s.title}</div>
-      <div class="fd-section-body">${s.body}</div>`;
-    counter.textContent = `${current + 1} / ${slides.length}`;
-  }
-
-  function openSlideshow() {
-    overlay.style.display = "flex";
-    render();
-  }
-  function closeSlideshow() {
-    overlay.style.display = "none";
-  }
-
-  prev.onclick = () => { current = (current - 1 + slides.length) % slides.length; render(); };
-  next.onclick = () => { current = (current + 1) % slides.length; render(); };
-
-  // Trigger slideshow pop-up when user scrolls into the "Explore the intelligence" section
-  const trigger = document.querySelector('h3:has(+ .stCaptionContainer)') || null;
-  const sectionHeading = Array.from(document.querySelectorAll("h3")).find(
-    h => h.textContent.includes("Explore the intelligence")
-  );
-
-  if (sectionHeading) {
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          openSlideshow();
-          obs.disconnect();
-        }
-      });
-    }, { threshold: 0.4 });
-    obs.observe(sectionHeading);
-  }
-
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeSlideshow();
-  });
+    // Scroll-based auto-advance when the slideshow enters the viewport
+    const showcase = document.getElementById("fd-slideshow");
+    if (showcase) {
+        let autoTimer = null;
+        const obs = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    if (!autoTimer) {
+                        autoTimer = setInterval(() => {
+                            show((current + 1) % slides.length);
+                        }, 5500);
+                    }
+                } else {
+                    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+                }
+            });
+        }, { threshold: 0.4 });
+        obs.observe(showcase);
+    }
 })();
 </script>
 """, unsafe_allow_html=True)
 
-    # --- LIVE KPI ROW (unchanged info) ---
+    # --- LIVE KPI ROW ---
     kpi_cutoff = 620
     approved_mask_live = test_scores >= kpi_cutoff
     live_approval = approved_mask_live.mean() * 100
@@ -1003,7 +1029,6 @@ Bad Debt Avoided: {bad_avoided:.1f}%
 # 02 · MORTGAGE & SHARED VALUE SCORECARD
 # =========================================================
 elif menu == "02 · Mortgage & Shared Value Scorecard":
-    # PICS 5: clear and concise subtitle
     module_hero("🏠", "Mortgage & Shared Value Scorecard", "Bond affordability, Vitality pricing, RAROC, EWS & explainable factor breakdown", "Underwriting")
     with st.form("credit_form"):
         c1, c2, c3 = st.columns(3)
@@ -1124,7 +1149,6 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
                         color="#F8FAFC", fontsize=8)
             st.pyplot(fig)
 
-            # PIC 6: dynamic plain-English explanation for SHAP chart
             top_pos = contrib[contrib > 0].sort_values(ascending=False).head(2)
             top_neg = contrib[contrib < 0].sort_values().head(2)
             explain_pos = ", ".join([f"{k} (+{v:.2f})" for k, v in top_pos.items()]) if len(top_pos) else "none"
@@ -1150,7 +1174,6 @@ elif menu == "02 · Mortgage & Shared Value Scorecard":
             ax2.legend(facecolor="#0E182D", edgecolor="#334E73", labelcolor="#E2E8F0")
             st.pyplot(fig2)
 
-            # PIC 6: dynamic explanation for population histogram
             percentile = int((train_scores < score).mean() * 100)
             st.markdown(f"""
 <div class="fd-question-card" style="margin-top:0.6rem;">
@@ -1372,7 +1395,7 @@ elif menu == "04 · Portfolio Batch Scorer":
             st.error("CSV missing required columns.")
 
 # =========================================================
-# 05 · FAIRNESS, MATH MODEL CARD & API (Simplified, subparts 1–3 & code removed)
+# 05 · GOVERNANCE & MODEL CHOICE (Simplified)
 # =========================================================
 elif menu == "05 · Fairness, Math Model Card & API":
     module_hero("⚖️", "Governance & Model Choice", "Why ScoreLens uses an explainable scorecard — and what it means for lending", "Governance")
